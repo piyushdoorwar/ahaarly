@@ -62,7 +62,8 @@ const Ahaarly = (() => {
   const meter = (...values) => node("meter", { values });
   const bars = (items, selected, action) => node("bars", { items, selected, action });
   // LK-27: share Send eligibility and the reason with the renderer and dispatch.
-  function composerSendReason(enabled, listening, hasContent) {
+  function composerSendReason(enabled, listening, hasContent, gone = "") {
+    if (gone) return gone; // FU-10
     if (!enabled) return "Wait for the current action to finish.";
     if (listening) return "Finish or cancel dictation to send.";
     if (!hasContent) return "Type a message or attach a photo.";
@@ -115,7 +116,8 @@ const Ahaarly = (() => {
   // UC-28: said once above a composer, two seconds after the connection went.
   const OFFLINE_LINE = "No connection. Plain entries, saved foods and drinks still work.", OFFLINE_AFTER_MS = 2000;
   const offlineLine = ui => ui.offlineShown && ui.mode === "offline" ? [row("estimate-note offline-line", glyph("info"), t(OFFLINE_LINE, "label", "muted"))] : [];
-  const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled,
+  const compose = (ui, editor = false, disabled = false, foodLog = []) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled,
+    change: editor ? null : D.changeStrip(ui.change, foodLog),
     identityHint: ui.labelHint && D.photoIdentityIssue(ui.photos,editor?ui.data?.catalogBarcode:null) ? ui.labelHint : "",
     productChoices: ui.labelHint && (ui.page === "day" || editor && !ui.data?.seeding && !ui.sourceFood && (ui.data?.catalogBarcode || !ui.data?.id && !ui.draft && !ui.foodMessages?.length)) ? D.productPhotoChoices(ui.photos,editor?ui.data?.catalogBarcode:null) : [],
     remainingPhotos: ui.remainingPhotos || [], referenceText: ui.referenceText || "" });
@@ -1070,7 +1072,7 @@ const Ahaarly = (() => {
   }
   // SK-43: radio buttons for one answer, checkboxes for several; read-only once answered.
   const messageCopy = m => !m ? "" : [
-    m.text, m.choice && [m.choice.question, ...m.choice.options.map(option => "- " + option.label)].join("\n")
+    D.ownWords(m) || (m.role === "user" ? "" : m.text), m.choice && [m.choice.question, ...m.choice.options.map(option => "- " + option.label)].join("\n")
   ].filter(Boolean).join("\n\n");
   // LK-27 / SK-43: one gate for the visible explanation and Send dispatch.
   function choiceSendReason(multi, picked, busy) {
@@ -1152,13 +1154,13 @@ const Ahaarly = (() => {
       m.steps?.length && node("finishedSteps", { steps: m.steps }),
       photos.length > 0 && node("strip", {}, photos.map((src, at) => node("photo", { src, thumb: true, action: open("photo", { photos, index: at, ...(editor || running === m ? {} : { message: index }) }) }))),
       m.deletedPhotos > 0 && Array.from({ length: m.deletedPhotos }, () => t("Photo deleted", "label", "muted")),
-      m.text && (D.localDoneLine(m) ? node("doneLine", { text: D.localDoneLine(m) })
-        : message(m.role, m.text, open("messageActions", { index, editor }))),
+      (m.text || D.shownChange(m)) && (D.localDoneLine(m) ? node("doneLine", { text: D.localDoneLine(m) })
+        : node("message", { role: m.role, text: D.ownWords(m), change: D.shownChange(m)?.title, action: open("messageActions", { index, editor }) })),
       m.unanswered && running !== m && col(
         // SR-02, CL-26: text already shown stays, muted, when the app ends a stuck reply.
         m.stoppedText && [t("Stopped", "labelMedium", "muted"), t(m.stoppedText, "bodyLarge", "muted")],
-        t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
-        row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
+        t((m.failure === "entry_gone" && m.change ? D.changeGoneOnRetry(m.change) : failureCopy[m.failure]) || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
+        row("", !["ambiguous_product", "entry_gone"].includes(m.failure) && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           button("Edit", busy ? null : ["editMessage", index, editor], "text"),
           // LK-91: discarding a failed reply deletes the message and its photos, so it asks first.
           button("Discard", busy ? null : open("discardFailedReply", { index, editor }), "text"),
@@ -1648,7 +1650,7 @@ const Ahaarly = (() => {
           chat: true, preBody, subtitle: current.date === D.chatDay ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
           actions: [node("creditsRing", { ...creditsRing(visibleCredits(ui)), action: go("credits") })],
-          footer: [...offlineLine(ui), compose(ui, false, busy)]
+          footer: [...offlineLine(ui), compose(ui, false, busy, s.foodLog)]
         });
       }
       case "foodLog": {
@@ -2234,9 +2236,9 @@ const Ahaarly = (() => {
         const used = c => !c.unused || c.messages.length || s.foodLog.concat(s.drinks || []).some(item => item.date === c.date);
         const chats = s.chats.filter(used).filter(c => !query || c.title.toLowerCase().includes(query) || chatDateMatches(chatDate(c), query));
         const matches = query ? s.chats.flatMap(c => c.messages.flatMap((m, index) => {
-          const offset = m.text?.toLowerCase().indexOf(query) ?? -1;
+          const text = D.withoutReference(m.text), offset = text.toLowerCase().indexOf(query);
           if (offset < 0) return [];
-          return [link(c.title, m.text.slice(Math.max(0, offset - 28), offset + 112), ["selectChat", c.id, index])];
+          return [link(c.title, text.slice(Math.max(0, offset - 28), offset + 112), ["selectChat", c.id, index])];
         })) : [];
         // NV-04: the chat drawer opens from the start edge with search, New chat and the chats.
         return modal("", [

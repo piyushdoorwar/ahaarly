@@ -638,3 +638,15 @@ button.onb-row {cursor:pointer;}
 /* MP-74: a meter's value moves under its label when both do not fit; no word is split. */
 :root #app .plan-meter > .row { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
 :root #app .plan-meter > .row > :first-child { white-space: nowrap; overflow-wrap: normal; }
+
+/* FU-08, FU-09: the attached entry, in the composer and above my sent words. */
+:root #app .composer.has-change { flex-wrap: wrap; }
+:root #app .composer.has-change > .row { flex: 1 0 100%; padding: 0 var(--space-s); }
+#app .change-line { display: flex; align-items: center; gap: 8px; min-width: 0; border-radius: 12px; }
+#app .change-title { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; color: var(--body); font-size: 14px; line-height: 20px; font-weight: 500; }
+#app .change-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#app .change-title .icon { width: 20px; height: 20px; color: var(--accent); }
+#app .composer > .change-line { flex: 1 0 100%; padding-left: 12px; background: var(--surfaceRaised); }
+#app .composer > .change-line .icon-button .icon { width: 20px; height: 20px; color: var(--muted); }
+#app .user-message > .change-line { max-width: 100%; margin-bottom: 8px; padding: 8px 12px; background: var(--surface); }
+#app .user-message > .change-line:last-child { margin-bottom: 0; }

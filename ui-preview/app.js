@@ -1080,7 +1080,8 @@ function block(d) {
       act("icon-button", "Check for updates", d.action, [labelIcon("refresh")])
     ]);
     case "message": {
-      const message = d.action ? act(d.role + "-message", "", d.action, [d.text]) : el("p", "t " + d.role + "-message", d.text);
+      const line = d.change && changeLine(d.change, "Change to " + d.change);
+      const message = d.action ? act(d.role + "-message", "", d.action, line ? [line, d.text && el("span", "", d.text)] : [d.text]) : el("p", "t " + d.role + "-message", d.text);
       if (d.action) message.addEventListener("contextmenu", event => { event.preventDefault(); dispatch(d.action); });
       return message;
     }
@@ -1292,27 +1293,38 @@ function plannerComposer(d) {
   limitText(field, V.PLANNER_LIMIT, planner);
   return planner;
 }
+// FU-08, FU-09: one line with the pencil and the title, in the composer and above my sent words.
+function changeLine(title, spoken) {
+  const line = el("div", "change-line"), name = el("span", "change-title");
+  name.setAttribute("role", "img");
+  name.setAttribute("aria-label", spoken);
+  return add(line, [add(name, [labelIcon("edit"), el("span", "", title)])]);
+}
 function composer(d) {
   const field = el("textarea");
   field.value = d.text || "";
   field.rows = 1;
   field.name = "composer";
-  field.placeholder = "Message Ahaarly";
+  field.placeholder = d.change ? "What should change?" : "Message Ahaarly"; // FU-08
   field.setAttribute("aria-label", "Message Ahaarly");
   field.disabled = d.disabled;
   const send = act("icon-button send", "Send", ["send"], [labelIcon("send")]);
   const reason = el("p", "t label muted");
   reason.id = d.editor ? "food-composer-send-reason" : "day-composer-send-reason";
+  // FU-10: said even before I type.
+  const gone = el("p", "t label warning", d.change?.gone || "");
+  gone.id = "day-composer-change-gone";
   const update = () => {
     // The preview uses a modal sample dictation flow, not a live recognizer.
     const hasContent = Boolean(field.value.trim() || d.photos.length);
     const blocker = V.composerSendReason(!d.disabled, false, hasContent);
-    send.disabled = Boolean(blocker);
+    send.disabled = Boolean(blocker || d.change?.gone);
     // The empty composer uses Dictate, not Send. An empty draft is not an error.
     const visibleReason = hasContent ? blocker : "";
     reason.textContent = visibleReason;
     reason.hidden = !visibleReason;
-    if (visibleReason) send.setAttribute("aria-describedby", reason.id);
+    if (d.change?.gone) send.setAttribute("aria-describedby", gone.id);
+    else if (visibleReason) send.setAttribute("aria-describedby", reason.id);
     else send.removeAttribute("aria-describedby");
   };
   update();
@@ -1325,11 +1337,12 @@ function composer(d) {
   capacityText.id = d.editor ? "food-attachment-capacity" : "day-attachment-capacity";
   capacityText.hidden = !capacity.reason;
   if (capacity.reason) attachment.setAttribute("aria-describedby", capacityText.id);
-  const composer = add(el("div", "col"), [
-    d.photos.length && add(el("div", "row"), d.photos.map((src, index) => add(el("div", "photo-attachment" + (landing(src) ? " is-landing" : "")), [
+  const photoRow = d.photos.length && add(el("div", "row"), d.photos.map((src, index) => add(el("div", "photo-attachment" + (landing(src) ? " is-landing" : "")), [
       block({ type: "photo", src, thumb: true, action: ["open", "photo", { photos: d.photos, index }] }),
       act("icon-button", "Remove photo " + (index + 1), d.disabled ? null : ["removePhoto", index], [labelIcon("close")])
-    ]))),
+    ])));
+  const composer = add(el("div", "col"), [
+    !d.change && photoRow,
     capacityText,
     d.identityHint && block({type:"status",text:d.identityHint,state:"waiting",live:true,children:[]}),
     d.productChoices?.length && add(el("div","col"), [
@@ -1341,7 +1354,13 @@ function composer(d) {
       el("p","muted",d.remainingPhotos.length+" remaining photos kept for later."),
       !d.editor && act("button text","Restore remaining photos",d.disabled?null:["restoreRemainingPhotos"])
     ]),
-    add(el("div", "composer"), [attachment,
+    d.change?.gone && gone,
+    add(el("div", "composer" + (d.change ? " has-change" : "")), [
+      // FU-08: what this message changes, by name, above the photos and the words.
+      d.change && add(changeLine(d.change.title, "Changing " + d.change.title), [
+        act("icon-button", "Remove " + d.change.title + " from this message", d.disabled ? null : ["removeChange"], [labelIcon("close")])]),
+      d.change && photoRow,
+      attachment,
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
     reason
   ]);
@@ -1888,7 +1907,7 @@ function switchTab(page, data = {}, force = false, fromBack = false) {
   if (page === "foods") ui.query = "";
   if (page === "foodLog") state.date = ui.data.date || target?.date || V.today;
   if (page === "dashboard") { ui.period = target?.period || "Today"; ui.weekDate = target?.weekDate || V.today; checkDashboardHealth(); }
-  if(page==="day"){state.date=V.chatFoodDay(day());Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:""});}
+  if(page==="day"){state.date=V.chatFoodDay(day());Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:"",change:null});}
 }
 
 function go(page, data = {}) {
@@ -1937,7 +1956,7 @@ function back(force = false) {
   if (ui.page === "foodLog") state.date = date;
   if (ui.page === "day") {
     state.date = V.chatFoodDay(day());
-    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
+    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [], referenceText:"", change: null });
   }
   ui.error = "";
 }
@@ -1951,7 +1970,7 @@ function newChat(date = "") {
   return item;
 }
 function rememberChatDraft() {
-  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos || [], referenceText:ui.referenceText||"" };
+  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos || [], referenceText:ui.referenceText||"", change: ui.change || null };
 }
 function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.foodLogBack) {
   if (!chat) return;
@@ -1960,7 +1979,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   state.date = V.chatFoodDay(chat);
   ui.page = "day";
   if (!keepBack) { ui.history = []; ui.data = {}; }
-  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"" });
+  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"", change: null });
   ui.error = ""; ui.labelHint="";
   ui.jumpToMessage = messageIndex;
   ui.openAtNewest = messageIndex == null;
@@ -2114,6 +2133,9 @@ function finishReply(messages, message, response) {
   messages.push(message, { role: "assistant", date: V.today, time: new Date().toTimeString().slice(0, 5), ...response });
 }
 function reply(chat, message) {
+  // FU-11: a retry changes what is still logged; with nothing left it does not go.
+  const attached = message.change && V.changeStrip(message.change, state.foodLog);
+  if (attached?.gone) { message.failure = "entry_gone"; return; }
   if (!V.hasUsableCredits(ui)) { message.failure = "no_credits"; return; }
   simulate("chat", (online, mode) => {
     delete message.stoppedText;
@@ -2126,7 +2148,7 @@ function reply(chat, message) {
       message.failure = "network";
       return;
     }
-    const result = responseTo(message.savedFoodRequest || message.correction || message.text,
+    const result = attached ? V.attachedReply(message.text, attached.ids, state) : responseTo(message.savedFoodRequest || message.correction || message.text,
       message.photos || (message.photo ? [message.photo] : []), chat, state, message.targetId, mode);
     // DH-35b: the same rule as the app, once, as the card is first shown.
     if (result.proposal) result.proposal = V.addMissingDrinks(result.proposal,
@@ -2201,11 +2223,12 @@ function send(answer) {
   if (ui.busy) return;
   const text = answer?.labels.join(", ") ?? value(ui.composer);
   const photos = answer ? [] : ui.photos;
-  if (V.composerSendReason(!ui.busy, false, Boolean(text || photos.length))) return;
+  const change = answer || ui.page !== "day" ? null : V.changeStrip(ui.change, state.foodLog);
+  if (V.composerSendReason(!ui.busy, false, Boolean(text || photos.length), change?.gone)) return;
   const issue=V.photoIdentityIssue(photos,ui.page==="foodChat"?ui.data.catalogBarcode:null);
   if(issue){ui.labelHint=issue+" Your draft is unchanged.";ui.error="";return;}
   ui.labelHint="";
-  const editor = !answer && ui.page === "day" ? V.labelEditor(text, photos) : null;
+  const editor = !answer && !change && ui.page === "day" ? V.labelEditor(text, photos) : null;
   if (editor) {
     open("localLabel", { editor, chatId:state.dayChat });
     ui.modal.draft = {...editor};
@@ -2222,8 +2245,10 @@ function send(answer) {
   const message = { role: "user", text, photos, date: V.today, time: new Date().toTimeString().slice(0, 5), unanswered: true };
   if (answer?.choice.correction) Object.assign(message, { correction: answer.choice.correction, targetId: Number(answer.values[0]) });
   if (answer?.choice.savedFoodRequest) Object.assign(message, { savedFoodRequest: answer.choice.savedFoodRequest, targetId: Number(answer.values[0]) });
+  if (change) message.change = { ids: change.ids, title: change.title }; // FU-09
   if (!answer) {
     ui.composer = "";
+    ui.change = null;
     ui.photos = ui.page === "day" ? (ui.remainingPhotos || []) : [];
     if(ui.page === "day") { ui.remainingPhotos = []; if(!ui.photos.length)ui.referenceText=""; }
   }
@@ -2256,7 +2281,8 @@ function editMessage(index, editor, confirmed) {
   if (ui.busy || message?.role !== "user") return;
   if (!confirmed && (value(ui.composer) || ui.photos.length || ui.remainingPhotos?.length)) { open("replaceDraft", { index, editor }); draw(); return; }
   if (ui.modal) close(true);
-  Object.assign(ui, { composer: message.text || "", photos: [...(message.photos || [])], remainingPhotos: [], referenceText: "", labelHint: "", replaces: message.unanswered ? message : null });
+  const kept = V.changeStrip(V.shownChange(message), state.foodLog);
+  Object.assign(ui, { change: kept && !kept.gone ? kept : null, composer: V.ownWords(message), photos: [...(message.photos || [])], remainingPhotos: [], referenceText: "", labelHint: "", replaces: message.unanswered ? message : null });
   draw();
   app.querySelector('textarea[name="composer"]')?.focus();
 }
@@ -2512,7 +2538,7 @@ function beginFoodDraft(id, draft = null) {
   if (ui.page === "foodDetail") back(true);
   rememberChatDraft();
   go("foodChat", { id });
-  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], remainingPhotos:[], referenceText:"", error: "", labelHint:"", sourceFood: null });
+  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], remainingPhotos:[], referenceText:"", change: null, error: "", labelHint:"", sourceFood: null });
 }
 function entryFoodDraft(source, input = "") {
   const physical = /^(g|ml)$/i.test(source.unit);
@@ -2551,7 +2577,7 @@ function leaveFoodDraft(saved=false) {
   const next=saved?V.nextProductSession(ui):null;
   back(true);
   state.foodSession = next;
-  Object.assign(ui, { foodMessages: [], draft: null, composer: "", photos: [], remainingPhotos:[], referenceText:"", error: "", sourceFood: null });
+  Object.assign(ui, { foodMessages: [], draft: null, composer: "", photos: [], remainingPhotos:[], referenceText:"", change: null, error: "", sourceFood: null });
   if (ui.page === "day") Object.assign(ui, ui.chatDrafts[state.dayChat]);
 }
 function snapshot() {
@@ -3192,7 +3218,7 @@ function followClock(moveChat) {
   if (ui.leavingChat != null && (ui.leavingChat !== state.dayChat || day()?.date === V.chatDay)) delete ui.leavingChat;
   const draft = ui.page === "day" ? ui : ui.chatDrafts[state.dayChat];
   if (!moveChat || !state.signed || ui.leavingChat == null || ui.modal || ui.busy || ui.cardSave?.pending ||
-    draft?.composer || draft?.photos?.length || draft?.remainingPhotos?.length || draft?.referenceText) return moved;
+    draft?.composer || draft?.photos?.length || draft?.remainingPhotos?.length || draft?.referenceText || draft?.change) return moved;
   delete ui.leavingChat;
   if (ui.page === "day") selectChat(todayChat()); else state.dayChat = todayChat().id;
   return true;
@@ -3475,7 +3501,7 @@ function dispatch(action) {
     case "retryReply": {
       const messages = b ? ui.foodMessages : day().messages;
       const message = messages[a];
-      if (message?.unanswered && !ui.busy && message.failure!=="ambiguous_product") {
+      if (message?.unanswered && !ui.busy && !["ambiguous_product","entry_gone"].includes(message.failure)) {
         if(V.photoIdentityIssue(message.photos,b?ui.data.catalogBarcode:null)){message.failure="ambiguous_product";break;}
         if (b) replyFood(message);
         else { resumeDayFollow(); reply(day(), message); }
@@ -3565,15 +3591,16 @@ function dispatch(action) {
     }
     case "chatAction": handleChatAction(a, b); break;
     case "changeFromCard": {
-      // FU-03: Change... never sends; it starts the composer text and keeps any draft after it.
+      // FU-03, FU-08: Change... never sends; it attaches the entries by name and leaves the text and photos alone.
       const m = day().messages[a];
       const foods = state.foodLog.filter(food => m?.saved?.foods?.includes(food.id));
       if (!foods.length || ui.busy) break;
-      ui.composer = (foods.length === 1 ? "Change the " + foods[0].name + ": " : "Change ") + (ui.composer || "");
+      ui.change = { ids: foods.map(food => food.id), title: V.changeTitle(foods.map(food => food.name)) };
       draw();
       app.querySelector(".composer textarea")?.focus();
       return;
     }
+    case "removeChange": ui.change = null; draw(); app.querySelector(".composer textarea")?.focus(); return;
     case "logAgain": {
       // FU-04: a copied proposal with no Claude call, dated on the open chat's food day.
       const chat = day(), m = chat.messages[a];
@@ -4443,7 +4470,7 @@ function dispatch(action) {
         state.nextId = ids.reduce((next, id) => Math.max(next, id + 1), state.nextId);
         state.bottleCapacity = ui.restore.bottleCapacity;
         ui.restore = null;
-        ui.chatDrafts = {}; ui.remainingPhotos = []; ui.referenceText="";
+        ui.chatDrafts = {}; ui.remainingPhotos = []; ui.referenceText=""; ui.change = null;
         ui.composer = "";
         ui.photos = [];
         selectChat(todayChat());

@@ -56,6 +56,33 @@ async function run(){
     assert.equal(await app.getByText("Type a message or attach a photo.",{exact:true}).count(),0);
     assert.equal(await app.getByText("Check estimates before you save.",{exact:true}).count(),0); // UC-34
     await screenshot("chat-approved-360-light");
+    // FU-08, FU-09: the attached entry in the composer and in the sent message, light and dark.
+    const changePage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce",colorScheme:"light"});
+    try {
+      await changePage.goto(url);
+      await changePage.evaluate(()=>{
+        const data=Ahaarly.seed();data.signed=true;data.settings.key=true;
+        const pak={...data.foodLog[0],id:910,name:"Mysore pak",amount:1,unit:"piece",kcal:200,meal:"Snack",fixturePlanLink:undefined,date:Ahaarly.today};
+        data.foodLog.push(pak);
+        data.chats.find(c=>c.id===data.dayChat).messages=[{role:"user",text:"Mysore pak, 1 piece",date:Ahaarly.today,time:"13:05"},
+          {role:"assistant",text:"",date:Ahaarly.today,time:"13:05",saved:{foods:[910],drinks:[]}}];
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(data));
+      });
+      await changePage.reload();
+      const changeApp=changePage.locator("#app"),shot=name=>changePage.locator(".preview-device").screenshot({path:path.join(output,name+".png"),animations:"disabled"});
+      await changePage.locator("#preview-size").selectOption("412");
+      await changeApp.getByRole("button",{name:"Change..."}).first().click();
+      await changeApp.getByLabel("Changing Mysore pak").waitFor();
+      await shot("change-attached-412-light");
+      await changePage.locator("#preview-theme").selectOption("dark");
+      await shot("change-attached-412-dark");
+      await changePage.locator("#preview-theme").selectOption("light");
+      await changeApp.locator('textarea[name="composer"]').fill("make it 2");
+      await changeApp.getByRole("button",{name:"Send",exact:true}).click();
+      await changeApp.getByLabel("Change to Mysore pak").waitFor();
+      await changeApp.getByText(/Editing 1 logged entry/).waitFor();
+      await shot("change-sent-412-light");
+    } finally {await changePage.close();}
     const polishPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
     try {
       await polishPage.goto(url);

@@ -1404,6 +1404,53 @@ const PreviewDemo = (() => {
     return !following && canScrollForward && surfaceFocused;
   }
 
+  // FU-08: what Change... attached, by name. The IDs stay in the app; I only ever see the title.
+  const changeTitle = names => !names.length ? "Logged items" : names.length === 1 ? names[0] : names[0] + " and " + (names.length - 1) + " more";
+  // FU-08, FU-10: the strip follows the log: removed entries are left out, and with none left Send has a reason.
+  function changeStrip(change, foodLog) {
+    if (!change?.ids?.length) return null;
+    const rows = change.ids.map(id => foodLog.find(food => food.id === id)).filter(Boolean);
+    return rows.length ? { ids: rows.map(row => row.id), title: changeTitle(rows.map(row => row.name)), gone: "" }
+      : { ids: change.ids, title: change.title, gone: change.ids.length === 1
+        ? change.title + " is no longer in your log. Remove it to send this as a new message."
+        : "These items are no longer in your log. Remove them to send this as a new message." };
+  }
+  const changeGoneOnRetry = change => change.ids.length === 1 ? change.title + " is no longer in your log." : "These items are no longer in your log.";
+  // FU-12: a message from before the strip carried the IDs in its words. Only that exact wording matches.
+  const ENTRY_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+  const REFERENCE = new RegExp("\\n\\nSelected entry reference\\(s\\): (" + ENTRY_ID + "(?:, " + ENTRY_ID + ")*)");
+  function legacyChange(text) {
+    const found = REFERENCE.exec(text || "");
+    if (!found) return null;
+    const head = text.slice(0, found.index), name = /Change the ([^\n]+?)(?:: |:$)/.exec(head);
+    const mine = name ? [head.slice(0, name.index), head.slice(name.index + name[0].length)]
+      : head.startsWith("Change ") ? [head.slice(7)] : head.endsWith("Change ") ? [head.slice(0, -7)] : null;
+    return mine && { change: { ids: found[1].split(", "), title: changeTitle(name ? [name[1]] : []) },
+      words: [...mine, text.slice(found.index + found[0].length)].map(part => part.trim()).filter(Boolean).join(" ") };
+  }
+  const shownChange = m => m?.role !== "user" ? null : m.change || legacyChange(m.text)?.change || null;
+  const ownWords = m => m?.role !== "user" || m.change ? m?.text || "" : legacyChange(m.text)?.words ?? m.text ?? "";
+  const withoutReference = text => String(text || "").replace(REFERENCE, "");
+  // SK-70, QE-08: the attached entries are the target, however old the card is; nothing is logged as new.
+  function attachedReply(text, ids, state) {
+    const input = text.toLowerCase(), rows = state.foodLog.filter(row => ids.includes(row.id));
+    const named = rows.filter(row => input.includes(row.name.toLowerCase()));
+    const date = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0], time = input.match(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/)?.[0];
+    const day = validDate(date) ? date : input.includes("yesterday") ? addDate(today, -1) : /\btoday\b/.test(input) ? today : "";
+    const meal = meals.find(name => input.includes(name.toLowerCase()));
+    const quantity = input.replace(/\d{4}-\d{2}-\d{2}|\d\d:\d\d/g, "").match(/\b(\d+(?:\.\d+)?|one|two|three|half)\b/)?.[1];
+    const all = !quantity && (day || meal || time);
+    const targets = named.length ? named : rows.length === 1 || all ? rows : [];
+    if (!targets.length) return { choice: { question: "Which entry do you want to change?", multi: false,
+      options: rows.map(f => ({ label: f.name + " · " + portion(f) + " · " + f.date, value: String(f.id) })), correction: input } };
+    if (/\b(remove|delete)\b/.test(input)) return { action: { type: "remove", title: "Remove a food entry", targets: targets.map(f => f.id) } };
+    const foods = targets.map(target => {
+      const amount = quantity === "half" ? Number(target.amount) / 2 : ({ one: 1, two: 2, three: 3 }[quantity] || Number(quantity));
+      const patch = isPositive(amount) ? scaleFood(target, amount, target.unit) : { ...target };
+      return { ...patch, ...(day && { date: day }), ...(time && { time }), ...(meal && { meal }), before: { ...target } };
+    }).filter(food => logChanges(food.before, food).length);
+    return foods.length ? { proposal: { foods, drinks: [] } } : { text: "What would you like to change about " + changeTitle(targets.map(f => f.name)) + "?" };
+  }
   function responseTo(text, photos, chat, state, targetId, mode) {
     const input = text.toLowerCase();
     const defaultDate = chatFoodDay(chat);
@@ -1657,7 +1704,7 @@ const PreviewDemo = (() => {
     if (["kcal", "p", "c", "f"].some(key => !Number.isFinite(food[key]))) return { text: "Not shared: needs energy, protein, carbs and fat" };
     return { text: "Not sent yet", action: "Send now" };
   };
-  const api = { chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planCalorieBand,planCheck,planCanFill,planSkipped,planFill,planOffer,planAnswer,planAgreed,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  const api = { changeTitle, changeStrip, changeGoneOnRetry, legacyChange, shownChange, ownWords, withoutReference, attachedReply, chatDay, refreshDay, moreNutrients, chatFoodDay, chatDateFor, captureGaps, captureSaveOffer, captureUpdate, savedMatch, webSearchCardText, webSearchReply, sourceBadge, capturedSave, captureStatus, celebrationDots, claimMoment, meterFrom, creditsSweeps, shakeFrames, glyphFilling, viewerBackdrop, viewerDismisses, rowEntering, turnEntering, turnPhoto, mealPhoto, catalogShareLine, edgePull, edgeRelease, planSlotIds,planSlotLabel,planSlots,planCalorieBand,planCheck,planCanFill,planSkipped,planFill,planOffer,planAnswer,planAgreed,planItemsTotal,planDayTotal,plannerTurn,mergePlan,planSlotProjection,planSlotProposal,planSummary,planMacroLine,planTabDetail,planPrompts,planTodayChat,planScales,planScaleLabel,planEditItem,planRemoveItem,planUndo,planStale,labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,waterReminderDefaults,validWaterReminder,waterReminder,waterReminderPatch,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,planningRequest, chosenFoodText, chosenFoodChatTurn, savedFluidDrinks, localDoneLine, localReplyLines, stepsProjection, finishStepsFixture, fixtureReviewReason, value, amount, wholeNumber, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingReason, canChooseFood, savedRatio, mealAt, suggestedMeal, chosenFoodRow, isSelectFoodCard, chosenScale, chosenEditorAmount, volumeOnFoodLine, setChosenScale, chosenValues, chosenUnitReason, applyChosenEdit, chosenSaveIssue, spokenAmount, barcodeEntryIssue, drinkProposalCurrent, initialChatScroll, chatFollowAfterScroll, showJumpToLatest, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, shownMacros, inMyFoods, mealMove, HEALTH_BUSY, healthDifference, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, selectProductEvidence, restoreProductEvidence, nextProductSession, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, barcodeChatTurn, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent, fluidDrinkFor, fluidNoteApplies, addMissingDrinks, weeklyBalance, showcase, spreadsheetRanges, spreadsheetDays, foodLogCsv, photoCount, keptPhotos, keptPhotosLine, deletePhotos, foodShelf, sameFood, sameFoodLine, unlikelyFood, unlikelyDrink, repeatLine, addProposalAmount, NOT_COUNTED_NOTE, fluidCandidate, setProposalFluid, hydrationOutcome, drinkChosenTime, newDrinkTime, drinkTurnText, drinkTurnMessages, eraseBlockReason };
   return api;
