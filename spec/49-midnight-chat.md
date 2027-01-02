@@ -1,16 +1,16 @@
 # 49 The chat at midnight
 
 Status: Approved 2027-01-02 (operator), with NC-18..NC-20 and the sentences marked "gap review",
-added and approved the same day. Not built. Sentences marked "build gap" were added while building,
+added and approved the same day. Built 2027-01-02 on Android and in the UI preview, phone check
+pending; the live Claude check (CL-05f) waits for the operator's key. Sentences marked "build gap" were added while building,
 on 2027-01-02; each is a **Default** the operator can overrule.
 
 At 00:05 on 2027-01-02 the operator found the app still on the previous day's chat, with "Today",
-the new date and empty totals above yesterday's messages. That is DC-03a working as written. The
+the new date and empty totals above yesterday's messages. That was DC-03a working as written. The
 operator wants a new chat at midnight, and the open chat to decide which day food goes to.
 
-When built, this replaces DC-03a ([05](05-day-chat.md)) and changes the dating rule in
+This replaces DC-03a ([05](05-day-chat.md)) and changes the dating rule in
 [14](14-chat-interaction.md) "Conversations and dates" and SK-09 ([22](22-assistant-skills.md)).
-Until then those describe the app.
 
 Words used here: **today** is the phone's local calendar date now (DC-03). A **day chat** is the
 default chat of one date. A **past chat** is a day chat dated before today. A **started chat** is
@@ -25,7 +25,7 @@ one opened with New chat; it has no day.
   come back to it. This changes spec 14, which adds a day chat to history only once used.
   - Once I send or add something, it stays in the history for good.
   - If I do neither, it is gone when the next day starts: that day shows only its own empty chat.
-  - Text or photos typed but not sent keep the chat in the history until I send or clear them
+  - Text or photos not yet sent, or an attached entry (DC-20; build gap), keep the chat in the history until I send or clear them
     (**Default**, so a draft is never lost from view).
   - A day on which I never open the app leaves no chat.
   - Build gap: an older day whose chat holds only such a draft has a row under today's, titled with

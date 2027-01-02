@@ -4,7 +4,7 @@
 
 ## How it works
 
-1. Each food day has its own chat (04:00 to 04:00 local time). Use the plus menu for photo attachments and barcode capture, or dictate with the microphone.
+1. Each food day has its own chat (midnight to midnight local time). Use the plus menu for photo attachments and barcode capture, or dictate with the microphone.
 2. Review proposed nutrition values and quantities; known catalog and saved foods can be used without AI. Check the pack against catalog values; estimates and label reading can be wrong.
 3. Confirm to save locally. If you grant Health Connect access, eligible nutrition and drink records can sync. Review and correct or remove entries in Food log.
 

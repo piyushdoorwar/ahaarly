@@ -9,10 +9,10 @@ const PreviewDemo = (() => {
   const chatFoodDay = chat => !chat?.date || chat.date > today ? today : chat.date;
   // NC-14: the day the line above the composer names, or "" for today's chat and a started one.
   const chatNoteDay = chat => !chat?.date || chat.date === today ? "" : chatFoodDay(chat);
-  const draftHolds = draft => Boolean(draft?.composer?.trim() || draft?.photos?.length || draft?.remainingPhotos?.length);
+  const draftHolds = draft => Boolean(draft?.composer?.trim() || draft?.photos?.length || draft?.remainingPhotos?.length || draft?.change); // DC-20
   // NC-15: unsent text and photos go along to today's empty draft; a change or a correction stays with its chat.
   const draftGoesToToday = (draft, waiting) => draftHolds(draft) && !draft.change && !draft.replaces &&
-    !draftHolds(waiting) && !waiting?.referenceText && !waiting?.change;
+    !draftHolds(waiting) && !waiting?.referenceText;
   // NC-04: whether I sent something in this chat today, or a card that came today is still open.
   const usedToday = chat => (chat?.messages || []).some(m => m.date === today && (m.role === "user" || m.proposal && !m.proposal.resolution && !m.proposal.discardPending));
   // NC-17: yesterday's newest card that was neither saved nor discarded; index is null for the chat's own estimate.
@@ -1494,8 +1494,11 @@ const PreviewDemo = (() => {
     const explicitDate = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
     const date = validDate(explicitDate) ? explicitDate : input.includes("yesterday") ? addDate(today, -1)
       : /\btoday\b/.test(input) || saysJustNow(input) ? today : defaultDate;
-    const time = input.match(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/)?.[0] || "13:05";
-    const meal = meals.find(name => input.includes(name.toLowerCase())) || "Lunch";
+    const saidTime = input.match(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/)?.[0];
+    const namedMeal = meals.find(name => input.includes(name.toLowerCase())), meal = namedMeal || "Lunch";
+    // DC-13, NC-08: no time said is now today, and the meal's usual time on another day.
+    const now = new Date(), clock = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    const time = saidTime || (date === today ? clock : usualTime(namedMeal));
     const logged = state.foodLog.filter(item => item.date === date);
     const logSummary = logged.length
       ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
@@ -1570,6 +1573,8 @@ const PreviewDemo = (() => {
         ? "Your food log for this day has " + logged.length + " entries, totaling " + number(sum(logged, "kcal")) + " kcal and " + number(sum(logged, "p")) + " g protein."
         : "Try a bowl of dal with roti and plain curd. Adjust the portions to your appetite and goals." };
     }
+    // NC-08: a time still to come today is asked about, never filed ahead of now.
+    if (saidTime && !explicitDate && date === today && saidTime > clock) return { text: saidTime + " is still to come today. Which day was it?" };
     const packaged = packagedReply(input, state, { date, time, meal }, mode);
     if (packaged) return packaged;
     const weighed = input.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);

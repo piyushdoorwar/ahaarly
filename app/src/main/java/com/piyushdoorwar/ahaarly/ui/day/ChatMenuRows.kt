@@ -9,9 +9,9 @@ import java.time.ZoneId
 /** One chat of the menu. [stored] is false for a day chat that holds nothing yet, so it has no options (NC-18). */
 internal data class ChatMenuRow(val chat: Conversation, val date: LocalDate, val stored: Boolean = true)
 
-/** NC-02: a draft that keeps an unused day's chat in the menu. */
+/** NC-02, DC-20: a draft that keeps an unused day's chat in the menu. */
 internal fun draftedDays(drafts: Map<String, ChatDraft>): Set<LocalDate> =
-    drafts.filterValues(ChatDraft::holdsSomething).keys.mapNotNullTo(mutableSetOf(), ChatDay::ofId)
+    drafts.filterValues { it.holdsSomething || it.change != null }.keys.mapNotNullTo(mutableSetOf(), ChatDay::ofId)
 
 /**
  * NC-02, NC-18: today's chat is always first, also before anything is stored for it. Under it, a day whose

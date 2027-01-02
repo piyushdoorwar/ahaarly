@@ -41,6 +41,8 @@ class MidnightChatUiTest {
         val typed = mapOf(ChatDay.id(third) to ChatDraft(text = "half a"))
         assertEquals(listOf(fourth, third, second), menu(listOf(day(second)), fourth, typed).map { it.date })
         assertEquals(listOf(fourth, third, second), menu(listOf(day(second)), fourth, mapOf(ChatDay.id(third) to ChatDraft(photos = listOf(File("a.jpg"))))).map { it.date })
+        val attached = ChatDraft(change = ChangeReply(listOf("entry-1"), listOf("Invented dal")))
+        assertEquals("DC-20", listOf(fourth, third, second), menu(listOf(day(second)), fourth, mapOf(ChatDay.id(third) to attached)).map { it.date })
         assertEquals(listOf(fourth, second), menu(listOf(day(second)), fourth, mapOf(ChatDay.id(third) to ChatDraft(text = "  "))).map { it.date })
         assertEquals("a draft in a stored chat adds no second row", 2, menu(listOf(day(third)), fourth, typed).size)
         assertEquals("nor does one in a started chat", 1, menu(emptyList(), fourth, mapOf("started" to ChatDraft(text = "half a"))).size)

@@ -12,14 +12,15 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 ## Conversations and dates
 
 - Opening the app fresh lands on today's chat. The app reopens the same default chat
-  on the same food day and offers a fresh chat on the next food day. Show a short
-  prompt in a fresh daily chat so the change is clear. Add the chat to history
-  once I send a message.
+  on the same food day and offers a fresh chat on the next one, from 00:00 (NC-01). Show a
+  short prompt in a fresh daily chat so the change is clear. Today's chat is in the history all
+  day, also while empty; an earlier day's stays once I have sent or added something (NC-02, built
+  2027-01-02, phone check pending; it joined only after my first message).
 - The header shows what the open chat is: "Today" with the date for today's default
   chat, the date (such as `Thu, 3 Dec`) for an earlier day's default chat, and the chat
   title for a chat I started manually. Reopening a default chat from history keeps it
   tied to its day. The totals strip under the header shows the logged totals for the
-  open default chat's day and is hidden in a manually started chat, so **New chat**
+  open default chat's day (NC-16) and is hidden in a manually started chat, so **New chat**
   opens clean. The **Food log** (header plate icon, FL-01) has totals for any day.
 - EC-01 **Starters.** A daily chat with no messages shows up to three tappable starters
   under the empty-conversation prompt, built on the phone from my own data with no Claude
@@ -770,7 +771,7 @@ instant, free answer for plain entries (HA-10).
   Claude call was made (QE-01..QE-07).
 
 - Upgrade a database containing existing threads, photos, and Health Connect entries.
-  Verify history search, continuing an old chat, today's default chat at the 04:00 rollover (DC-03a),
+  Verify history search, continuing an old chat, today's default chat at midnight (NC-01, NC-04),
   and a mixed-date proposal in the same conversation.
 - Check a long streamed Markdown reply and a connection interruption. Retry the same
   turn and verify one completed reply, preserved formatting after reopen, and copy.

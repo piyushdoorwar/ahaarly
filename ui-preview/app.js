@@ -1908,7 +1908,7 @@ function switchTab(page, data = {}, force = false, fromBack = false) {
   if (page === "foods") ui.query = "";
   if (page === "foodLog") state.date = ui.data.date || target?.date || V.today;
   if (page === "dashboard") { ui.period = target?.period || "Today"; ui.weekDate = target?.weekDate || V.today; checkDashboardHealth(); }
-  if(page==="day"){state.date=V.chatFoodDay(day());Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:"",change:null});}
+  if(page==="day"){followClock(true);state.date=V.chatFoodDay(day());Object.assign(ui,ui.chatDrafts[state.dayChat]||{composer:"",photos:[],remainingPhotos:[],referenceText:"",change:null,replaces:null});}
 }
 
 function go(page, data = {}) {
@@ -1957,7 +1957,7 @@ function back(force = false) {
   if (ui.page === "foodLog") state.date = date;
   if (ui.page === "day") {
     state.date = V.chatFoodDay(day());
-    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [], referenceText:"", change: null });
+    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [], remainingPhotos: [], referenceText:"", change: null, replaces: null });
   }
   ui.error = "";
 }
@@ -1971,7 +1971,7 @@ function newChat(date = "") {
   return item;
 }
 function rememberChatDraft() {
-  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos || [], referenceText:ui.referenceText||"", change: ui.change || null };
+  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos, remainingPhotos: ui.remainingPhotos || [], referenceText:ui.referenceText||"", change: ui.change || null, replaces: ui.replaces || null };
 }
 function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.foodLogBack) {
   if (!chat) return;
@@ -1980,7 +1980,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   state.date = V.chatFoodDay(chat);
   ui.page = "day";
   if (!keepBack) { ui.history = []; ui.data = {}; }
-  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"", change: null });
+  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [], remainingPhotos: [], referenceText:"", change: null, replaces: null });
   ui.error = ""; ui.labelHint="";
   ui.jumpToMessage = messageIndex;
   ui.openAtNewest = messageIndex == null;

@@ -94,11 +94,11 @@ section, validator, and tests.
   result also carries `"reason": "user_discarded"`, so Claude can tell a user's choice
   from a rejected call.
 - SK-09 Dates in a call are resolved by the app. Claude passes a food date as
-  `YYYY-MM-DD` computed from the turn's date line (CL-02), or `null` for the current food
-  day. Relative words ("yesterday", "last night") are resolved against the time the
-  message was sent and calendar days (DC-03; spec 14). A date after today's food day is
-  rejected. ([49](49-midnight-chat.md) NC-10, approved and not built, changes the food day
-  a past day's chat passes.)
+  `YYYY-MM-DD` computed from the turn's date line (CL-02), or `null` for the turn's food
+  day, which is the day of the open chat (NC-06, NC-10; built 2027-01-02, live check before the
+  next tag; it was the current food day). Relative words ("yesterday", "last night") are resolved against the time the
+  message was sent and calendar days (DC-03; spec 14). A date after today is rejected; a date
+  after the chat's day and up to today is valid. See [49](49-midnight-chat.md).
 
 ## SK-A Log food
 

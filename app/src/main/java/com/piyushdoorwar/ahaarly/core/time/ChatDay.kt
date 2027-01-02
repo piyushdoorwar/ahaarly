@@ -19,8 +19,9 @@ object ChatDay {
     fun noteDay(chat: LocalDate?, today: LocalDate): LocalDate? = if (chat == null || chat == today) null else foodDay(chat, today)
 
     /**
-     * NC-19: a picker or editor that was [opened] before midnight files on [day], the date it showed, at the time it
-     * was opened; otherwise the moment is [now].
+     * NC-19: the moment that counts as now when something is filed on [day]. A picker or editor [opened] before
+     * midnight and saved after it still files as if at the time it was opened. It is not the entry's own time:
+     * on an earlier day that is the meal's usual time (DC-13, EntryTime).
      */
     fun filedAt(day: LocalDate, opened: ZonedDateTime, now: ZonedDateTime): ZonedDateTime =
         if (day == of(opened) && day != of(now)) opened else now

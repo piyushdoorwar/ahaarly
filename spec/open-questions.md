@@ -193,7 +193,7 @@ HA-Q4 were answered as defaults on 2026-12-21 ([43](43-play-billing.md) BL-70, B
 | Q-03 | Photos included in backup; Google Drive sync later | 09 BK-04, BK-08 |
 | Q-04 | Edits and deletes sync to Health Connect | 03 HC-09, HC-10 |
 | Q-11 | Samsung Health is installed on the Mi 17; check it during M1, non-blocking | 00 R-01, 03 |
-| Q-05 | A day runs 04:00 to 04:00; food after midnight belongs to the previous day. **Changed 2026-12-31:** days are midnight to midnight; only the new chat waits until 04:00 (DC-03, DC-03a) | 05 DC-03, DC-13 |
+| Q-05 | A day runs 04:00 to 04:00; food after midnight belongs to the previous day. **Changed 2026-12-31:** days are midnight to midnight; only the new chat waits until 04:00 (DC-03, DC-03a). **Changed 2027-01-02:** the new chat starts at midnight too, and the open chat decides the day (NC-01, NC-06) | 05 DC-03, DC-13; 49 |
 | Q-06 | Log every nutrient Health Connect accepts | 02 catalog, 03, 06, 07 |
 | Q-07 | Photos kept 30 days by default, configurable | 04 ST-10, 05 DC-14 |
 | Q-08 | Effort default `medium`, changeable | 04 ST-09 |
