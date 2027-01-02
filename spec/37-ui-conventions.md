@@ -265,7 +265,7 @@ Nielsen Norman Group and Material. Defaults are marked **Default**.)*
   | Screen | Loading | Empty | Error | Offline |
   |---|---|---|---|---|
   | Chat | Local | Starters (EC-01) | Under the message (FR-04) | UC-28 line above the composer |
-  | Chat menu | Local | "No chats yet. Your days appear here." | - | Local |
+  | Chat menu | Local | never empty: today's chat is always in it (NC-02) | - | Local |
   | Food log | Local | UC-18 text and drawing | Status on the row (FL-08) | Local |
   | My Foods | Local | UC-18 text and drawing; search LK-94 | Status on the food | Local |
   | Catalog search | UC-26 rows | "No products match. Try the brand name, or scan the barcode." | "Couldn't search the catalog. Try again." with Retry | "No connection. Saved foods still work." |
