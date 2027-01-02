@@ -144,13 +144,19 @@ Claude gets the OCR text and the photo stays on the phone.
   | Nothing readable | Any gap is open | Photo |
   | Nothing readable | No gap is open | Neither; its label says so (LR-13), and Claude may request it as a text-only photo (LR-08) |
 
+  The table covers packs in a script or language the phone cannot read, such as Thai or Vietnamese.
+  Their nutrition table is not recognised as one (LR-02), so the photo is other pack text or nothing
+  readable, and it is attached while the nutrition facts or any other gap is open. Claude reads it
+  and answers in English (CL-27).
+
   The energy check is the one in LR-04. It applies only when each of the four has one clear
   value; otherwise the columns are unclear. When no photo is attached, the request has no
   image block (LR-06). All photos that qualify are attached, up to the 6 a session holds
   (spec 13); there is no lower limit for cost (**Default**). Credits are charged as for any
   photo request (spec 24). LR-05 still comes first: one accepted table photo with no typed
   text opens the editor with no AI call.
-  *(test: every row of the table. The main case: **Add food** with no barcode scanned and five photos, a table read
+  *(test: every row of the table. A table in an unsupported language with garbled text is attached as
+  a photo, and so is one with no text, also when name, brand and pack size are known. The main case: **Add food** with no barcode scanned and five photos, a table read
   in full, a front with no text read, ingredients, a barcode and a blurred side. The first
   request attaches the front, the ingredients, the barcode photo and the blurred side, and not
   the table, whose text is sent. The same five with name, brand and pack size already known:

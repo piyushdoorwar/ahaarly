@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-02: packs in foreign languages are recorded in English (CL-27)
+
+- Operator, before a trip to Vietnam and Thailand: the AI should read such packs and record things in
+  English, even when OCR cannot.
+- CL-23 asks only for Latin letters, so a Thai pack could be saved under a Thai name spelled in Latin
+  letters, which the user cannot search for or understand.
+- The phone reads Latin and Devanagari only, and its nutrition words are English and Hindi. So these
+  tables are not recognised, and LR-12 already sends the photo. No new recogniser is added.
+- Rejected: keeping the original name beside the English one (CL-23 showed that mixed names get
+  through), and translating the brand.
+- Found: the allergen check can read as if such a pack had been checked (AW-Q1). To be decided before
+  this is built.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2027-01-02: the capture checklist shows live progress (LR-18)
 
 - Operator: reading photos and a second look take time, and a spinner alone feels stuck. Show, on the
