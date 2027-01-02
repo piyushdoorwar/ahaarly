@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (FU-03 and FU-08..FU-13 change as a reply, with QE-08, approved 2027-01-02 (operator's request), not built; MN-05 open a day and TS-06 strip opens the log approved 2026-12-25, built in native and preview 2026-12-27 (device acceptance pending); FU-07 and FR-07 edit and send again built 2026-12-29, phone check pending; OC-08..09 added and built 2026-12-21 in the app and preview, device acceptance pending: a drink linked to an earlier food gets its own "Added to hydration" row and no saved turn renders blank; TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (FU-03 and FU-08..FU-13 change as a reply, with QE-08, approved 2027-01-02 (operator's request), built 2027-01-02, phone check pending; MN-05 open a day and TS-06 strip opens the log approved 2026-12-25, built in native and preview 2026-12-27 (device acceptance pending); FU-07 and FR-07 edit and send again built 2026-12-29, phone check pending; OC-08..09 added and built 2026-12-21 in the app and preview, device acceptance pending: a drink linked to an earlier food gets its own "Added to hydration" row and no saved turn renders blank; TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
@@ -559,7 +559,7 @@ labels and what they do are fixed app strings, never written by Claude.
   send; with that text, a key is not needed (QE-01). **Edit** opens the My Food editor
   (spec 13). **Save to My Foods** is the existing suggestion (spec 13, MF-12).
 
-### Change as a reply (FU-03, FU-08..FU-13, approved 2027-01-02, operator's request, not built)
+### Change as a reply (FU-03, FU-08..FU-13, approved 2027-01-02, operator's request, built, phone check pending)
 
 **Change...** works like replying to a message in a chat app: what I am changing sits above the
 words I type, by name. The app knows which entry it is; I never see an ID. This is the food chat
@@ -751,8 +751,8 @@ instant, free answer for plain entries (HA-10).
   chawal at a wedding"), corrections, questions, day summaries and the profile summary.
   The camera action says that meal photos need AI and that labels may be read without
   it, instead of failing after the photo is taken.
-- QE-08 **A message with an attached entry is never a quick entry** (approved 2027-01-02, not
-  built). With a strip (FU-08), "2 roti" means "make it 2 roti", so the message goes to Claude:
+- QE-08 **A message with an attached entry is never a quick entry** (approved and built
+  2027-01-02). With a strip (FU-08), "2 roti" means "make it 2 roti", so the message goes to Claude:
   the rules do not read it, and a label photo with it makes no local proposal or label editor
   (spec 28). The several-products check on photos (RSI-06) still runs. Signed out, it is not sent,
   the usual sign-in line shows, and text, photos and strip stay. Closing the strip makes the

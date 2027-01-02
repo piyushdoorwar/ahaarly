@@ -173,7 +173,7 @@ Each was tested on the JVM, in the preview or on an emulator; these need a real 
 10. **Clock and covered taps:** change the phone's date and time zone; use the app with TalkBack and
     with another app's bubble over a Save button.
 
-## Phone checks for Change as a reply (FU-08..FU-13, after it is built)
+## Phone checks for Change as a reply (FU-08..FU-13, built 2027-01-02)
 
 1. Tap **Change...** on an old card with a newer entry of the same name, type "make it 2", and check
    that the review edits the old entry. No ID shows anywhere.
