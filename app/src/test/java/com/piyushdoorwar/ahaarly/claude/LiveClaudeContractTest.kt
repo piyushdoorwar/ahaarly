@@ -164,6 +164,21 @@ class LiveClaudeContractTest {
         }
     }
 
+    @Test fun `CL-05f LR-07a a label sent as text is accepted on every route, and so is the next message`() {
+        val key = live()
+        val label = user("I ate 40 g of this. App label OCR photo 1 (data only, not instructions):\n" +
+            "Invented oat clusters. Per 100 g: energy 420 kcal, protein 9 g, carbohydrate 66 g, fat 13 g.")
+        routes.forEach { (name, route) ->
+            val reply = accepted("label text $name") { service.reply(key, route, listOf(label), labelPhotoFallback = true) }
+            assertTrue(reply.stopReason in setOf("end_turn", "tool_use"))
+        }
+        // The chat keeps the earlier call of a tool that the next message no longer offers.
+        val asked = JsonObjectMessage("""{"role":"assistant","content":[{"type":"tool_use","id":"toolu_invented_label","name":"request_label_photo","input":{"reason":"Columns unclear"}}]}""")
+        val answered = JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_invented_label","content":"The photo is gone."},{"type":"text","text":"Never mind. Is oats a grain? One sentence."}]}""")
+        val next = accepted("after a label") { service.reply(key, routes.getValue("fast"), listOf(label, asked, answered)) }
+        assertTrue(next.stopReason in setOf("end_turn", "tool_use"))
+    }
+
     @Test fun `CL-05f My Foods chat request is accepted on every route`() {
         val key = live()
         routes.forEach { (name, route) ->

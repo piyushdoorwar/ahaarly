@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.cost
 import android.app.Application
 import com.piyushdoorwar.ahaarly.core.barcode.LabelRules
 import com.piyushdoorwar.ahaarly.core.chat.PhotoRouting
+import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -100,6 +101,30 @@ class PhotoRoutingEscalationTest {
             assertEquals(listOf(0, 1), requests.map { it.images() })
             assertEquals(listOf("text", "photo"), reasons)
         }
+    }
+
+    @Test fun `LR-07a only the message with a text-only label offers the photo tool, without the weekly digest`() = runBlocking {
+        fun JsonObject.tools() = getValue("tools").jsonArray.map { it.jsonObject.string("name") }
+        val sent = mutableListOf<JsonObject>()
+        CostMeter(null, table, canned = { body ->
+            sent += body
+            if (sent.count { "tools" in it } == 1 && "tools" in body)
+                CostFixtures.toolReply(body.model()!!, "request_label_photo", """{"reason":"columns unclear"}""")
+            else CostFixtures.textReply(body.model()!!)
+        }).use { meter ->
+            World(context, meter, heavy = false).use { world ->
+                val label = Photos(File(context.cacheDir, "routing-photos"), null, null).label()
+                world.turn("I ate 40 g of this", label, read(CostData.UNCLEAR_LABEL))
+                world.turn("How was my week?")
+            }
+        }
+        val (first, second, later) = sent.filter { "tools" in it }
+        assertEquals(listOf(0, 1), listOf(first, second).map { it.images() })
+        assertEquals(RequestPlan.labelLogToolNames, first.tools())
+        assertEquals(first.getValue("tools"), second.getValue("tools"))
+        assertEquals(RequestPlan.logToolNames, later.tools())
+        // The earlier call stays in the stored chat.
+        assertTrue("\"name\":\"request_label_photo\"" in later.getValue("messages").toString())
     }
 
     @Test fun `MR-10 the shipped day chat sends any photo to fast and escalates once`() {

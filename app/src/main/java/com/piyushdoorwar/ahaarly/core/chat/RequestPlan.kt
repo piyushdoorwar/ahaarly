@@ -22,6 +22,8 @@ object RequestPlan {
     const val MY_FOOD_TOOL = "draft_my_food"
     val logToolNames: List<String> = listOf(PROPOSAL_TOOL, APP_ACTION_TOOL, ChoiceQuestion.TOOL, WebSearch.TOOL) + Lookups.names.sorted()
     const val LABEL_PHOTO_TOOL = "request_label_photo"
+    /** LR-07a: with the weekly digest as well, the API refuses the request: its compiled grammar is too large. */
+    val labelLogToolNames: List<String> = logToolNames - Lookups.WEEK_DIGEST + LABEL_PHOTO_TOOL
     val editorToolNames: List<String> = listOf(MY_FOOD_TOOL, ChoiceQuestion.TOOL, LABEL_PHOTO_TOOL)
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
     private val timeLabel = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)

@@ -730,7 +730,8 @@ class DayChatRepository internal constructor(
             kind = DayLabelRouting.kind(sentPhotos.map { reads[photos.file(it)] }), photos = photoRouting)
         var labelRequested = DayLabelRouting.attempted(pending)
         var releasedLabel = false
-        val labelTool = withheld.isNotEmpty() || completed.any { RequestPlan.LABEL_PHOTO_TOOL in it.api_content }
+        // LR-07a: only the message with a text-only photo; a later message gets the usual tools back.
+        val labelTool = withheld.isNotEmpty()
         // LT-02: run read-only lookups in the same turn, up to the per-message limit.
         // SK-04, SK-05, MR-05: a rejected call goes back to Claude with the reasons, in the same turn.
         val extra = mutableListOf<JsonObjectMessage>()

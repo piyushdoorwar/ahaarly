@@ -158,7 +158,10 @@ class ClaudeService internal constructor(
     private val editorTools by lazy { RequestPlan.editorToolNames.map(::tool) }
     // CL-05f: the food proposal is the only strict grammar in a food-chat request.
     private val labelChatTools by lazy {
-        logTools + mapper.readValue(RequestPlan.labelPhotoChatSchema(loadTool(RequestPlan.LABEL_PHOTO_TOOL)), BetaToolUnion::class.java)
+        RequestPlan.labelLogToolNames.map { name ->
+            if (name != RequestPlan.LABEL_PHOTO_TOOL) tool(name)
+            else mapper.readValue(RequestPlan.labelPhotoChatSchema(loadTool(name)), BetaToolUnion::class.java)
+        }
     }
 
     suspend fun reply(

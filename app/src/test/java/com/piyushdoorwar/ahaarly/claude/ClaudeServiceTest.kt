@@ -152,6 +152,9 @@ class ClaudeServiceTest {
             val initialTools = initial.getValue("tools").jsonArray.map { it.jsonObject }
             assertEquals("false", initialTools.single { it.getValue("name").jsonPrimitive.content == "request_label_photo" }
                 .getValue("strict").jsonPrimitive.content)
+            // LR-07a: the full set with both tools is refused by the API.
+            assertEquals(RequestPlan.logToolNames - "get_week_digest" + "request_label_photo",
+                initialTools.map { it.getValue("name").jsonPrimitive.content })
             assertTrue(initial.getValue("messages").jsonArray.single().jsonObject.getValue("content").jsonArray
                 .none { it.jsonObject.getValue("type").jsonPrimitive.content == "image" })
             val prior = JsonObjectMessage("""{"role":"assistant","content":${first.blocks}}""")
