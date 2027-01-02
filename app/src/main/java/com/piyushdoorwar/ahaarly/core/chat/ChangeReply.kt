@@ -29,10 +29,9 @@ data class ChangeReply(val ids: List<String>, val names: List<String> = emptyLis
         /** FU-12: an older message that named no food. */
         const val UNNAMED = "Logged items"
 
-        fun title(names: List<String>): String = when (names.size) {
-            0 -> UNNAMED
-            1 -> names.single()
-            else -> "${names.first()} and ${names.size - 1} more"
+        fun title(names: List<String>): String {
+            val first = names.firstOrNull()?.ifBlank { null } ?: return UNNAMED
+            return if (names.size == 1) first else "$first and ${names.size - 1} more"
         }
 
         fun announcement(title: String) = "Changing $title"
@@ -82,22 +81,29 @@ data class ChangeReply(val ids: List<String>, val names: List<String> = emptyLis
         }
 
         private const val ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-        private val reference = Regex("\\n\\nSelected entry reference\\(s\\): ($ID(?:, $ID)*)")
+        private val reference = Regex("(?:^|\\n\\n)Selected entry reference\\(s\\): ($ID(?:, $ID)*)")
         private val named = Regex("Change the ([^\\n]+?)(?:: |:$)")
 
         /** FU-12: text from before this change, which carried the IDs in the words. Anything else is null. */
         fun legacy(text: String?): LegacyChange? {
-            val found = reference.find(text ?: return null) ?: return null
-            val head = text.substring(0, found.range.first)
-            val name = named.find(head)
-            // The cursor could stand before or after the filled-in words, so both sides are mine.
-            val words = when {
-                name != null -> listOf(head.substring(0, name.range.first), head.substring(name.range.last + 1))
-                head.startsWith("Change ") -> listOf(head.removePrefix("Change "))
-                head.endsWith("Change ") -> listOf(head.removeSuffix("Change "))
-                else -> return null
-            } + text.substring(found.range.last + 1)
-            return LegacyChange(ChangeReply(found.groupValues[1].split(", ").distinct(), listOfNotNull(name?.groupValues?.get(1))),
+            val found = reference.findAll(text ?: return null).toList().ifEmpty { return null }
+            // The cursor could stand anywhere in the filled-in words, so the text on both sides is mine.
+            val parts = text.split(reference)
+            val names = mutableListOf<String>()
+            val words = parts.flatMapIndexed { index, part ->
+                // One filled-in start for each Change...; a later "Change the x:" is something I typed.
+                val own = mutableListOf<String>()
+                var rest = part
+                while (index < parts.lastIndex && names.size < found.size) {
+                    val start = named.find(rest) ?: break
+                    names += start.groupValues[1]
+                    own += rest.substring(0, start.range.first)
+                    rest = rest.substring(start.range.last + 1)
+                }
+                own + rest
+            }.toMutableList()
+            if (names.isEmpty()) words[0] = if (words[0].startsWith("Change ")) words[0].removePrefix("Change ") else words[0].removeSuffix("Change ")
+            return LegacyChange(ChangeReply(found.flatMap { it.groupValues[1].split(", ") }.distinct(), names),
                 words.map(String::trim).filter(String::isNotEmpty).joinToString(" "))
         }
 

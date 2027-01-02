@@ -62,7 +62,10 @@ class ChangeReplyTest {
             legacy("Change the dal was half\n\nSelected entry reference(s): $a, $b"))
         assertNull(legacy("Change the Invented pak: make it 2\n\nSelected entry reference(s): soon"))
         assertNull(legacy("Change the Invented pak: make it 2"))
-        assertNull(legacy("Notes\n\nSelected entry reference(s): $a"))
+        assertEquals(Triple("Logged items", listOf(a), "make that 2"), legacy("make that 2\n\nSelected entry reference(s): $a"))
+        assertEquals(Triple("Logged items", listOf(a), ""), legacy("Selected entry reference(s): $a"))
+        assertEquals("Change... tapped on two cards", Triple("Roti and 1 more", listOf(a, b), "make it 2"),
+            legacy("Change the Roti: Change the Invented pak: make it 2\n\nSelected entry reference(s): $a\n\nSelected entry reference(s): $b"))
         assertEquals("Change the Invented pak: make it 2",
             ChangeReply.withoutReference("Change the Invented pak: make it 2\n\nSelected entry reference(s): $a"))
     }

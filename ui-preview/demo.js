@@ -1405,7 +1405,7 @@ const PreviewDemo = (() => {
   }
 
   // FU-08: what Change... attached, by name. The IDs stay in the app; I only ever see the title.
-  const changeTitle = names => !names.length ? "Logged items" : names.length === 1 ? names[0] : names[0] + " and " + (names.length - 1) + " more";
+  const changeTitle = names => !names[0]?.trim() ? "Logged items" : names.length === 1 ? names[0] : names[0] + " and " + (names.length - 1) + " more";
   // FU-08, FU-10: the strip follows the log: removed entries are left out, and with none left Send has a reason.
   function changeStrip(change, foodLog) {
     if (!change?.ids?.length) return null;
@@ -1418,15 +1418,27 @@ const PreviewDemo = (() => {
   const changeGoneOnRetry = change => change.ids.length === 1 ? change.title + " is no longer in your log." : "These items are no longer in your log.";
   // FU-12: a message from before the strip carried the IDs in its words. Only that exact wording matches.
   const ENTRY_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-  const REFERENCE = new RegExp("\\n\\nSelected entry reference\\(s\\): (" + ENTRY_ID + "(?:, " + ENTRY_ID + ")*)");
+  const REFERENCE = new RegExp("(?:^|\\n\\n)Selected entry reference\\(s\\): (" + ENTRY_ID + "(?:, " + ENTRY_ID + ")*)", "g");
   function legacyChange(text) {
-    const found = REFERENCE.exec(text || "");
-    if (!found) return null;
-    const head = text.slice(0, found.index), name = /Change the ([^\n]+?)(?:: |:$)/.exec(head);
-    const mine = name ? [head.slice(0, name.index), head.slice(name.index + name[0].length)]
-      : head.startsWith("Change ") ? [head.slice(7)] : head.endsWith("Change ") ? [head.slice(0, -7)] : null;
-    return mine && { change: { ids: found[1].split(", "), title: changeTitle(name ? [name[1]] : []) },
-      words: [...mine, text.slice(found.index + found[0].length)].map(part => part.trim()).filter(Boolean).join(" ") };
+    const found = [...(text || "").matchAll(REFERENCE)];
+    if (!found.length) return null;
+    const names = [], words = [];
+    let from = 0;
+    for (const match of found) {
+      let rest = text.slice(from, match.index), start;
+      // One filled-in start for each Change...; a later "Change the x:" is something I typed.
+      while (names.length < found.length && (start = /Change the ([^\n]+?)(?:: |:$)/.exec(rest))) {
+        names.push(start[1]);
+        words.push(rest.slice(0, start.index));
+        rest = rest.slice(start.index + start[0].length);
+      }
+      words.push(rest);
+      from = match.index + match[0].length;
+    }
+    words.push(text.slice(from));
+    if (!names.length) words[0] = words[0].replace(/^Change |Change $/, "");
+    return { change: { ids: [...new Set(found.flatMap(match => match[1].split(", ")))], title: changeTitle(names) },
+      words: words.map(part => part.trim()).filter(Boolean).join(" ") };
   }
   const shownChange = m => m?.role !== "user" ? null : m.change || legacyChange(m.text)?.change || null;
   const ownWords = m => m?.role !== "user" || m.change ? m?.text || "" : legacyChange(m.text)?.words ?? m.text ?? "";
@@ -1434,7 +1446,10 @@ const PreviewDemo = (() => {
   // SK-70, QE-08: the attached entries are the target, however old the card is; nothing is logged as new.
   function attachedReply(text, ids, state) {
     const input = text.toLowerCase(), rows = state.foodLog.filter(row => ids.includes(row.id));
-    const named = rows.filter(row => input.includes(row.name.toLowerCase()));
+    const full = rows.filter(row => input.includes(row.name.toLowerCase()));
+    const words = row => row.name.toLowerCase().match(/[a-z]{3,}/g) || [];
+    const own = row => words(row).filter(word => rows.every(other => other === row || !words(other).includes(word)));
+    const named = full.length ? full : rows.filter(row => own(row).some(word => new RegExp("\\b" + word + "\\b").test(input)));
     const date = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0], time = input.match(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/)?.[0];
     const day = validDate(date) ? date : input.includes("yesterday") ? addDate(today, -1) : /\btoday\b/.test(input) ? today : "";
     const meal = meals.find(name => input.includes(name.toLowerCase()));
