@@ -41,7 +41,7 @@ jobs:
         run: node ui-preview/interaction-timing-browser.cjs
       - name: Preview tests (temporary, this branch only)
         if: always()
-        run: node --test --test-concurrency=4 --test-reporter=tap ui-preview/*.test.js > "$RUNNER_TEMP/preview-tests.tap" || { grep -nE '^ *not ok|error:|expected:|actual:' "$RUNNER_TEMP/preview-tests.tap"; tail -12 "$RUNNER_TEMP/preview-tests.tap"; exit 1; }
+        run: node --test --test-concurrency=4 --test-reporter=tap ui-preview/*.test.js > "$RUNNER_TEMP/preview-tests.tap" || { grep -A30 -E '^ *not ok' "$RUNNER_TEMP/preview-tests.tap"; tail -12 "$RUNNER_TEMP/preview-tests.tap"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
