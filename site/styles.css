@@ -463,6 +463,11 @@ img { max-width: 100%; display: block; }
 
 /* WS-09/10: reachable controls, stable pending deletion action. */
 .deletion-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+/* Google's button is a light frame: without its own light scheme the browser paints a white box behind it in dark mode. */
+#google-button { margin-top: var(--space-l); min-height: 44px; color-scheme: light; }
+#google-button ~ #status { margin-top: var(--space-l); overflow-wrap: anywhere; }
+#google-button ~ #status:empty { margin-top: 0; }
+#confirmation p { margin-top: var(--space-s); }
 #submit { min-inline-size: min(100%, 12rem); }
 .deletion-actions .btn:disabled { opacity: .65; cursor: not-allowed; transform: none; }
 @media (pointer: coarse), (max-width: 820px) { .nav a { min-height: 44px; } }

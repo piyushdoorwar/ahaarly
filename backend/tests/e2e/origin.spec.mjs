@@ -268,6 +268,36 @@ test("GA-L2 and GA-L4–GA-L6: web confirmation and a concurrent retry share one
   expect(errors).toEqual([]);
 });
 
+test("GA-L4a the deletion page shows a plain Google button, then names the signed-in account", async ({ page }) => {
+  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `window.google = { accounts: { id: {
+      initialize(settings) { window.signIn = settings.callback; },
+      renderButton(target, options) { window.buttonOptions = options; target.append("Google button"); }
+    } } };`,
+  }));
+  await page.goto("/delete-account/");
+  // Google shows a name and email only on a large button of 200 px or more.
+  await expect.poll(() => page.evaluate(() => window.buttonOptions?.width)).toBeLessThan(200);
+  const status = page.getByRole("status");
+  const submit = page.getByRole("button", { name: "Request deletion" });
+  await expect(status).toHaveText("");
+  await expect(submit).toBeHidden();
+  const signIn = claims => page.evaluate(credential => window.signIn({ credential }),
+    `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x`);
+  await signIn({ email: "first.person@example.com" });
+  await expect(status).toHaveText("Signed in as first.person@example.com");
+  await expect(submit).toBeVisible();
+  expect((await status.boundingBox()).y).toBeLessThan((await submit.boundingBox()).y);
+  await signIn({ email: "sécond+1@example.com" });
+  await expect(status).toHaveText("Signed in as sécond+1@example.com");
+  await signIn({});
+  await expect(status).toHaveText("Google account verified.");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(submit).toBeHidden();
+  await expect(status).not.toContainText("Signed in as");
+});
+
 // WS-10: intercept the destructive endpoint; no real account is changed by this test.
 test("WS-10 deletion request visibly acknowledges pending state and permits retry after failure", async ({ page }) => {
   await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({

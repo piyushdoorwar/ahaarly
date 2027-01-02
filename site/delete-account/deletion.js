@@ -5,6 +5,19 @@ const submit = document.getElementById("submit");
 const cancel = document.getElementById("cancel");
 let credential = null;
 
+// GA-L4a: for display only; the server verifies the token.
+function signedInAs(token) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(payload), character => character.charCodeAt(0));
+    const { email } = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof email === "string" && email) return "Signed in as " + email;
+  } catch {
+    // An unreadable token is still sent to the server, which decides.
+  }
+  return "Google account verified.";
+}
+
 async function initialize() {
   if (!window.google?.accounts?.id) {
     statusElement.textContent = "Google sign-in is unavailable. Reload this page to retry.";
@@ -26,13 +39,15 @@ async function initialize() {
       if (submit.disabled) return;
       credential = response.credential;
       confirmation.hidden = !credential;
-      statusElement.textContent = credential ? "Google account verified. Confirm your request below." : "Google sign-in failed.";
+      statusElement.textContent = credential ? signedInAs(credential) : "Google sign-in failed.";
     },
   };
   if (nonce) initConfig.nonce = nonce;
   google.accounts.id.initialize(initConfig);
-  google.accounts.id.renderButton(document.getElementById("google-button"), { theme: "outline", size: "large" });
-  statusElement.textContent = "Sign in with Google to continue.";
+  // GA-L4a: under 200px wide, Google shows the plain button, never one account's name and email.
+  google.accounts.id.renderButton(document.getElementById("google-button"),
+    { type: "standard", theme: "outline", size: "large", text: "signin_with", width: 199 });
+  statusElement.textContent = "";
 }
 cancel.addEventListener("click", () => {
   credential = null;
