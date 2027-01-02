@@ -17,6 +17,7 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
+import com.piyushdoorwar.ahaarly.core.lookup.WebSearch
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -231,17 +232,30 @@ class LiveClaudeContractTest {
         assertEquals(330.0, requireNotNull(drinks.single().volume(bottleMl = null)), 0.5)
     }
 
-    /** One user turn; read-only lookups are answered as an empty library (LT-02). Returns the terminal tool call, if any, and Claude's text. */
+    /**
+     * One user turn; read-only lookups are answered as an empty library (LT-02), and an offer to search the web
+     * for an unknown product with Not now, as the app sends it (LT-12). Returns the terminal tool call, if any, and Claude's text.
+     */
     private fun fluidTurn(label: String, text: String): Pair<kotlinx.serialization.json.JsonObject?, String> {
         val key = live()
         val messages = mutableListOf(user(text))
         var lookups = 0
+        var searches = 0
         while (true) {
             val reply = accepted(label) { service.reply(key, routes.getValue("fast"), messages) }
             val words = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "text" }
                 .joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }
             val call = reply.blocks.map { it.jsonObject }.singleOrNull { it["type"]?.jsonPrimitive?.content == "tool_use" }
                 ?: return null to words
+            if (call["name"]?.jsonPrimitive?.content == WebSearch.TOOL) {
+                assertTrue("LT-12 one web search offer per message", ++searches <= 1)
+                messages += JsonObjectMessage("""{"role":"assistant","content":${reply.blocks}}""")
+                messages += JsonObjectMessage(
+                    """{"role":"user","content":[{"type":"tool_result","tool_use_id":${call.getValue("id")},""" +
+                        """"content":${JsonPrimitive(WebSearch.DECLINED)}},{"type":"text","text":"Not now"}]}""",
+                )
+                continue
+            }
             if (call["name"]?.jsonPrimitive?.content !in Lookups.names) return call to words
             assertTrue("too many lookups", ++lookups <= Lookups.MAX_PER_MESSAGE)
             messages += JsonObjectMessage("""{"role":"assistant","content":${reply.blocks}}""")
