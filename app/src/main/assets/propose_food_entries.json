@@ -170,7 +170,7 @@
                 "string",
                 "null"
               ],
-              "description": "The food day as YYYY-MM-DD. Null keeps the logged day for an edit or uses the current turn for an addition."
+              "description": "The food day as YYYY-MM-DD. Null keeps the logged day for an edit or uses the turn's food day for an addition. Never after the local date."
             },
             "brand": {
               "type": [
@@ -287,7 +287,7 @@
             },
             "food_date": {
               "type": "string",
-              "description": "Food day as YYYY-MM-DD. Omit for the current turn food day."
+              "description": "Food day as YYYY-MM-DD. Omit for the turn's food day. Never after the local date."
             },
             "consumed_at_local": {
               "type": "string",

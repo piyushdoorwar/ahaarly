@@ -117,17 +117,23 @@ class DayChatRepository internal constructor(
     /** QE-03/05: local-only help, or an atomic user turn and reviewable proposal. */
     internal suspend fun quickRead(text: String, settings: Settings, daily: LocalDate?, now: ZonedDateTime): QuickRead {
         val result = QuickEntry.read(text, foods.usable(), settings.dashboard.quickGlassMl, settings.dashboard.bottleMl)
-        val day = ChatDay.foodDay(daily, now)
+        val day = localFoodDay(text, daily, now)
         return if (result.items.any { it.loggedAt(day, now).isAfter(now) }) result.copy(complete = false) else result
     }
 
+    /** NC-06, NC-07: the open chat's day, unless my words say it was just now. */
+    private fun localFoodDay(words: String, daily: LocalDate?, at: ZonedDateTime): LocalDate =
+        if (QuickEntry.saysJustNow(words)) ChatDay.of(at) else ChatDay.foodDay(daily, at)
+
+    /** [opened] is when the editor behind this turn was opened (NC-19); [words] are mine when [text] was written for me. */
     internal suspend fun saveLocalTurn(chat: String, daily: LocalDate?, text: String, read: QuickRead,
         settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new(),
         localLabelPaths: List<String> = emptyList(), localProposalRows: List<FoodEntry>? = null,
-        localReply: String? = null): List<FoodEntry> {
+        localReply: String? = null, opened: ZonedDateTime = now, words: String = text): List<FoodEntry> {
         val at = now.toInstant().toEpochMilli()
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
-        val foodDay = ChatDay.foodDay(daily, now)
+        val foodDay = if (localProposalRows == null) localFoodDay(words, daily, opened) else ChatDay.foodDay(daily, now)
+        val filedAt = ChatDay.filedAt(foodDay, opened, now)
         val assistant = RecordIds.new()
         val library = if (read.complete) emptyList() else foods.usable()
         val label = localLabelPaths.isNotEmpty()
@@ -141,7 +147,7 @@ class DayChatRepository internal constructor(
         } ?: read.items.filterIsInstance<QuickItem.Food>().map { food ->
             val values = food.values
             val missing = listOf("protein_g", "carbs_g", "fat_g").filterNot { it in values }
-            val eatenAt = food.loggedAt(foodDay, now)
+            val eatenAt = food.loggedAt(foodDay, filedAt)
             FoodEntry(id = RecordIds.new(), date = foodDay.toString(), eaten_at = eatenAt.toInstant().toEpochMilli(),
                 eaten_at_offset = eatenAt.offset.totalSeconds, meal_type = food.meal.key, name = food.name,
                 brand = food.saved?.food?.brand, quantity = food.amount, unit = food.unit,
@@ -156,7 +162,7 @@ class DayChatRepository internal constructor(
                 ingredients = food.saved?.food?.let { it.ingredients ?: "".takeIf { _ -> it.isPackaged } })
         }
         val waterDrinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
-            val consumedAt = it.loggedAt(foodDay, now)
+            val consumedAt = it.loggedAt(foodDay, filedAt)
             DrinkEntry(RecordIds.new(), foodDay.toString(), consumedAt.toInstant().toEpochMilli(), consumedAt.offset.totalSeconds,
                 "Water", true, it.ml, null, assistant, DRINK_PROPOSED)
         } else emptyList()
@@ -172,7 +178,7 @@ class DayChatRepository internal constructor(
             val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
             val previous = history.lastOrNull()
             val userBlocks = if (read.complete) JsonArray(resultsFor(previous) +
-                resolvedProposalContext(history, previous?.id) + RequestPlan.userText(day, now, text) +
+                resolvedProposalContext(history, previous?.id) + RequestPlan.userText(ChatDay.foodDay(daily, now), now, text) +
                 if (label) listOf(RequestPlan.text(LOCAL_LABEL_PHOTO_MARKER)) else emptyList()) else JsonArray(emptyList())
             val assistantBlocks = if (read.complete) JsonArray(listOf(RequestPlan.text(reply), buildJsonObject {
                 put("type", "tool_use")
@@ -223,20 +229,20 @@ class DayChatRepository internal constructor(
 
     /**
      * DH-46, DH-47: the local turn for a drink saved in the Add drink sheet. [chat] is the open chat
-     * for the + menu; null uses the default chat of the drink's food day (DC-03a). Call it inside the drink's
+     * for the + menu; null uses the chat of the drink's own date (NC-05). Call it inside the drink's
      * transaction. Returns the reply's message id, which links the drink to the turn (DH-48).
      */
     internal suspend fun writeDrinkTurn(chat: String?, daily: LocalDate?, drink: DrinkEntry,
         chosenTime: LocalTime?, now: ZonedDateTime): String = db.withTransaction {
-        val chatDay = if (chat == null) ChatDay.chatFor(LocalDate.parse(drink.date), now) else daily
-        val chatId = chat ?: "day:$chatDay"
+        val chatDay = if (chat == null) LocalDate.parse(drink.date) else daily
+        val chatId = chat ?: ChatDay.id(LocalDate.parse(drink.date))
         val at = now.toInstant().toEpochMilli()
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val history = dao.messages(chatId).filterNot { it.awaiting_reply || it.api_content == "[]" }
         val previous = history.lastOrNull()
         val text = DrinkTurn.text(drink.label, drink.volumeMl, chosenTime)
         val userBlocks = JsonArray(resultsFor(previous) + resolvedProposalContext(history, previous?.id) +
-            RequestPlan.userText(day, now, text))
+            RequestPlan.userText(ChatDay.foodDay(chatDay, now), now, text))
         val assistant = RecordIds.new()
         val assistantBlocks = JsonArray(listOf(buildJsonObject {
             put("type", "tool_use")
@@ -276,8 +282,7 @@ class DayChatRepository internal constructor(
             val key = planSlotKey(slot, day.toString())
             if (slotState(slot, day.toString(), dao.slotLinks(key), dao.slotEntries(key)) != PlanMealState.AVAILABLE)
                 return@withTransaction null
-            val chatDay = ChatDay.of(now)
-            val saved = saveLocalTurn("day:$chatDay", chatDay, text.take(200), QuickRead(emptyList(), true), settings, now,
+            val saved = saveLocalTurn(ChatDay.id(day), day, text.take(200), QuickRead(emptyList(), true), settings, now,
                 localProposalRows = rows, localReply = com.piyushdoorwar.ahaarly.core.chat.ChosenFood.PLAN_REPLY)
             val message = requireNotNull(saved.firstOrNull()?.proposal_message_id)
             dao.insertSlotLink(planSlotLink(message, slot, day.toString()))
@@ -297,14 +302,15 @@ class DayChatRepository internal constructor(
 
     /**
      * CF-20, CF-21, CF-26: a food picked with Select food goes straight to its card, at the amount I had last time
-     * and with the meal of the moment I chose it ([chosenAt]).
+     * and with the meal of the moment I chose it ([chosenAt]). NC-19: a picker [opened] before midnight keeps its day.
      */
     internal suspend fun chooseSavedFood(chat: String, daily: LocalDate?, ref: FoodReference, settings: Settings,
-        chosenAt: ZonedDateTime): FoodEntry = db.withTransaction {
+        chosenAt: ZonedDateTime, opened: ZonedDateTime = chosenAt): FoodEntry = db.withTransaction {
         val amount = requireNotNull(ChosenAmount.opening(ref.food, dao.lastLoggedAmount(ref.id))) { "This food cannot be logged yet." }
-        val day = ChatDay.foodDay(daily, chosenAt)
+        val day = ChatDay.foodDay(daily, opened)
+        val at = ChatDay.filedAt(day, opened, chosenAt)
         val row = requireNotNull(savedFoodEntry(ref.food, ref.id, day, amount.quantity, amount.unit,
-            MealTime.suggested(day, chosenAt), null, chosenAt))
+            MealTime.suggested(day, at), null, at))
         saveChosenFood(chat, daily, row, settings, chosenAt)
     }
 
@@ -334,12 +340,13 @@ class DayChatRepository internal constructor(
     }
 
     internal suspend fun reviewLocalLabel(chat: String, daily: LocalDate?, name: String, amount: String,
-        staged: List<File>, evidence: PhotoLabelRead, settings: Settings, now: ZonedDateTime, userId: String): Boolean {
+        staged: List<File>, evidence: PhotoLabelRead, settings: Settings, now: ZonedDateTime, userId: String,
+        opened: ZonedDateTime = now, words: String = ""): Boolean {
         if (staged.size != 1 || evidence.barcodes.size > 1) return false
         val read = LocalLabelEntry.review(name, amount, evidence.reading) ?: return false
         val item = read.items.single() as QuickItem.Food
         return persistLocalLabel(chat, daily, "Log ${item.amount} ${item.unit} of ${item.name}",
-            staged, evidence, read, settings, now, userId)
+            staged, evidence, read, settings, now, userId, opened, words)
     }
 
     /** LR-01..05/09: inspect a single staged photo before checking the AI key. */
@@ -356,10 +363,11 @@ class DayChatRepository internal constructor(
     }
 
     private suspend fun persistLocalLabel(chat: String, daily: LocalDate?, text: String, staged: List<File>,
-        evidence: PhotoLabelRead, read: QuickRead, settings: Settings, now: ZonedDateTime, userId: String): Boolean {
+        evidence: PhotoLabelRead, read: QuickRead, settings: Settings, now: ZonedDateTime, userId: String,
+        opened: ZonedDateTime = now, words: String = text): Boolean {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
-        val foodDay = ChatDay.foodDay(daily, now)
-        if (foodDay > day || read.items.any { it.loggedAt(foodDay, now).isAfter(now) }) return false
+        val foodDay = localFoodDay(words, daily, opened)
+        if (read.items.any { it.loggedAt(foodDay, ChatDay.filedAt(foodDay, opened, now)).isAfter(now) }) return false
         // Do not bypass an existing saved product's identity/portion authority.
         val item = read.items.single() as QuickItem.Food
         val library = foods.usable()
@@ -367,7 +375,7 @@ class DayChatRepository internal constructor(
             (listOfNotNull(ref.food.name, ref.food.label) + ref.food.aliases).any { folded(it) == folded(item.name) } }) return false
         val paths = photos.retain(day, staged)
         try {
-            saveLocalTurn(chat, daily, text, read, settings, now, userId, localLabelPaths = paths)
+            saveLocalTurn(chat, daily, text, read, settings, now, userId, localLabelPaths = paths, opened = opened, words = words)
         } catch (e: Exception) {
             paths.forEach { photos.file(it).delete() }
             throw e
@@ -391,7 +399,6 @@ class DayChatRepository internal constructor(
         val linked = sourceFoods.mapNotNull { db.drinkDao().linked(it.id)?.takeIf(DrinkEntry::isLoggedDrink) }
         val sourceDrinks = (standalone + linked).distinctBy(DrinkEntry::id)
         val day = ChatDay.foodDay(daily, now)
-        if (day > DayBoundary.dayOf(now.toInstant(), now.zone)) return@withTransaction null
         val at = now.toInstant().toEpochMilli()
         val assistant = RecordIds.new()
         val copy = copyForReview(sourceFoods, sourceDrinks, assistant, day, now)
@@ -465,7 +472,7 @@ class DayChatRepository internal constructor(
                     listOf(ChangeReply.block(ChangeReply.title(rows.map(FoodEntry::name)), attachedItems(rows, db.drinkDao())))
                 }.orEmpty()
                 val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState + attached +
-                    RequestPlan.userText(day, now, text) + labelContext)
+                    RequestPlan.userText(ChatDay.foodDay(daily, day), now, text) + labelContext)
                 insertMine(
                     ChatMessage(
                         id = id,
@@ -688,7 +695,9 @@ class DayChatRepository internal constructor(
             )).toString())
         }
         val history = completed + waiting
-        val day = LocalDate.parse(waiting.date)
+        // NC-10, NC-12: the day I sent it, and the food day its chat gives; neither changes with a later answer or Retry.
+        val sentDay = LocalDate.parse(waiting.date)
+        val day = ChatDay.foodDay(dao.conversation(chat)?.daily_date?.let(LocalDate::parse), sentDay)
         val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
         val planningToday = DayBoundary.dayOf(now.toInstant(), now.zone)
         val fromNudge = dao.actionsForMessage(turnId).any {
@@ -736,10 +745,10 @@ class DayChatRepository internal constructor(
             val results = SkillLimits.results(calls, content, error)
             extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
             extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
-            hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "assistant", text = text,
+            hidden += ChatMessage(id = RecordIds.new(), date = sentDay.toString(), role = "assistant", text = text,
                 api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat,
                 ai_model = reply.model, prompt_version = reply.promptVersion)
-            hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "user", text = null,
+            hidden += ChatMessage(id = RecordIds.new(), date = sentDay.toString(), role = "user", text = null,
                 api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
         while (true) {
@@ -766,7 +775,7 @@ class DayChatRepository internal constructor(
                     it.recordCost(completedReply.model, completedReply.inputTokens, completedReply.outputTokens,
                         completedReply.cacheWrite, completedReply.cacheRead)
                 }
-                dao.recordUsage(purpose, route, day)(completedReply)
+                dao.recordUsage(purpose, route, sentDay)(completedReply)
             })
             if (limit.tryAgain(withPhotos, reply.stopReason)) {
                 // CL-04a: also clears the dropped reply's text; Stop works before the second try.
@@ -880,7 +889,7 @@ class DayChatRepository internal constructor(
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                 return ReplyFailure.fromStop(reply.stopReason)
             }
-            outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add,
+            outcome = evaluate(reply, history, day, sentDay, sentAt, library, settings, equivalentOffers::add,
                 product, withheld.isNotEmpty() || waiting.apiImagePaths().any { photos.file(it).isFile },
                 if (withheld.isNotEmpty() && !releasedLabel) "claude_text" else "claude_image",
                 reads.values.mapNotNull { it?.reading?.capture },
@@ -1036,7 +1045,7 @@ class DayChatRepository internal constructor(
 
     /** SK-02..SK-03: read the reply's calls and collect every reason to reject them, without saving anything. */
     private suspend fun evaluate(
-        reply: ClaudeReply, history: List<ChatMessage>, day: LocalDate, sentAt: ZonedDateTime,
+        reply: ClaudeReply, history: List<ChatMessage>, day: LocalDate, latestDay: LocalDate, sentAt: ZonedDateTime,
         library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
         photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean, labelReader: String,
         activeCaptures: List<com.piyushdoorwar.ahaarly.core.barcode.ProductCapture>,
@@ -1091,7 +1100,7 @@ class DayChatRepository internal constructor(
                 Json.encodeToString(WebSearchCard(query)))
         }
         val targets = AttachedTargets.of(history)
-        val action = search ?: requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence(), targets) }
+        val action = search ?: requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence(), targets, latestDay) }
         if (action?.type == "unresolved") {
             errors += "${RequestPlan.APP_ACTION_TOOL}: " + (Json.decodeFromString<ActionDetails>(action.payload).text
                 ?: "no matching item for this request; ask the user which item, date or meal")
@@ -1139,8 +1148,8 @@ class DayChatRepository internal constructor(
             val labelValues = label?.let { labelEaten(it, item.quantity, item.unit) }
             val estimated = item.myFoodId == null && row == null
             if (labelValues != null && estimated) filled = filled.withLabelValues(labelValues)
-            val resolvedEntry = if (item.replacesEntryId == null) filled.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
-                else resolveEdit(filled, index, assistantId, day, sentAt, library, history, usedTargets, targets.chosen, onMissingEquivalent)
+            val resolvedEntry = if (item.replacesEntryId == null) filled.toEntry(index, assistantId, day, latestDay, sentAt, library, onMissingEquivalent)
+                else resolveEdit(filled, index, assistantId, day, latestDay, sentAt, library, history, usedTargets, targets.chosen, onMissingEquivalent)
             // AW-05: the photo's own text counts only for the one product it can be assigned to.
             val catalogFood = row
             var entry = resolvedEntry.first?.let { found ->
@@ -1250,7 +1259,7 @@ class DayChatRepository internal constructor(
     }
 
     private suspend fun resolveEdit(
-        item: EstimatedFood, index: Int, messageId: String, today: LocalDate, sentAt: ZonedDateTime,
+        item: EstimatedFood, index: Int, messageId: String, day: LocalDate, latestDay: LocalDate, sentAt: ZonedDateTime,
         library: List<FoodReference>, history: List<ChatMessage>, used: MutableSet<String>, attached: Set<String>,
         onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
     ): Pair<FoodEntry?, String?> {
@@ -1258,7 +1267,7 @@ class DayChatRepository internal constructor(
         val field = "items[$index].replaces_entry_id"
         if (!used.add(id)) return null to "$field: the same entry appears twice; send one corrected item per ID"
         val original = dao.entry(id)?.takeIf(FoodEntry::isLogged)
-        val date = original?.date ?: item.foodDate?.toString() ?: today.toString()
+        val date = original?.date ?: item.foodDate?.toString() ?: day.toString()
         val candidates = dao.entries(date).filter(FoodEntry::isLogged)
         fun choices(rows: List<FoodEntry>): String = rows.take(12).joinToString { "${it.id}: ${it.summary()} · ${it.meal_type} · ${it.date}" }
         if (original == null) return null to "$field: no logged entry with that ID; ask which entry with ask_choice. Candidates: ${choices(candidates)}"
@@ -1284,7 +1293,7 @@ class DayChatRepository internal constructor(
         val correctedDate = item.foodDate ?: LocalDate.parse(original.date)
         val keepTime = item.time == null && correctedDate.toString() == original.date
         val (row, error) = item.copy(foodDate = correctedDate, time = if (keepTime) null else item.time ?: time)
-            .toEntry(index, messageId, today, sentAt, library, onMissingEquivalent)
+            .toEntry(index, messageId, day, latestDay, sentAt, library, onMissingEquivalent)
         if (row == null) return null to error
         val adjusted = row.copy(
             eaten_at = if (keepTime) original.eaten_at else row.eaten_at,
@@ -1393,12 +1402,12 @@ class DayChatRepository internal constructor(
 
     /** SK-11, SK-25, SK-26: Claude picks saved foods by ID; problems go back to Claude, not to the chat. */
     private fun EstimatedFood.toEntry(
-        index: Int, messageId: String, fallback: LocalDate, now: ZonedDateTime, library: List<FoodReference>,
+        index: Int, messageId: String, foodDay: LocalDate, latestDay: LocalDate, now: ZonedDateTime, library: List<FoodReference>,
         onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
     ): Pair<FoodEntry?, String?> {
         val at = "items[$index]"
-        val day = foodDate ?: fallback
-        if (day > fallback) return null to "$at.food_date: after today's food day; ask the user which day"
+        val day = foodDate ?: foodDay
+        if (day > latestDay) return null to "$at.food_date: after the local date the message was sent; ask the user which day"
         val ref = MyFoodMatcher.resolve(library, myFoodId)
         if (myFoodId != null && ref == null) {
             return null to "$at.my_food_id: no saved food has this ref; use a ref from the saved foods or search_my_foods"

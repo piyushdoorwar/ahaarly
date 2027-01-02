@@ -187,6 +187,18 @@ interface DayDao {
     suspend fun messages(chat: String): List<ChatMessage>
 
     @Query("SELECT * FROM message WHERE id = :id") suspend fun message(id: String): ChatMessage?
+    /** NC-04: whether I sent or added something in this chat since then, or a card that came since is still open. */
+    @Query("""SELECT EXISTS(SELECT 1 FROM message m WHERE m.chat_id = :chat AND m.created_at >= :since AND (
+        (m.role = 'user' AND (m.text IS NOT NULL OR m.image_paths IS NOT NULL)) OR (m.proposal_resolution IS NULL AND (
+            EXISTS(SELECT 1 FROM food_entry f WHERE f.proposal_message_id = m.id AND f.status = 'proposed') OR
+            EXISTS(SELECT 1 FROM drink_entry d WHERE d.proposalMessageId = m.id AND d.status = 'proposed')))))""")
+    suspend fun usedSince(chat: String, since: Long): Boolean
+    /** NC-17: the newest card of a chat that was neither saved nor discarded. */
+    @Query("""SELECT m.id FROM message m WHERE m.chat_id = :chat AND m.role = 'assistant' AND m.proposal_resolution IS NULL AND (
+        EXISTS(SELECT 1 FROM food_entry f WHERE f.proposal_message_id = m.id AND f.status = 'proposed') OR
+        EXISTS(SELECT 1 FROM drink_entry d WHERE d.proposalMessageId = m.id AND d.status = 'proposed'))
+        ORDER BY m.rowid DESC LIMIT 1""")
+    fun observeUnsavedCard(chat: String): Flow<String?>
     @Query("SELECT * FROM conversation ORDER BY last_used_at DESC, id") fun conversations(): Flow<List<Conversation>>
     @Query("SELECT * FROM conversation WHERE id = :id") suspend fun conversation(id: String): Conversation?
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertConversation(row: Conversation)

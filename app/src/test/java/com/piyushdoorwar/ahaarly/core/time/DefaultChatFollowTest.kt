@@ -5,37 +5,54 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** DC-03a, QR-01: the default chat changes while the app stays open. */
+/** NC-04, QR-01: the day turns while the app stays open. */
 class DefaultChatFollowTest {
     private val eighth = LocalDate.of(2026, 12, 8)
     private val ninth = eighth.plusDays(1)
+    private val follow = DefaultChatFollow()
 
-    @Test fun `DC-03a an open default chat gives way when the new one starts, once`() {
-        val follow = DefaultChatFollow()
-        assertFalse("03:59", follow.moves(eighth, eighth, eighth, 1, idle = true))
-        assertTrue("04:00", follow.moves(eighth, ninth, eighth, 1, idle = true))
-        assertFalse(follow.moves(ninth, ninth, ninth, 2, idle = true))
+    private fun tick(previous: LocalDate, current: LocalDate, open: LocalDate?, revision: Long = 1, idle: Boolean = true,
+        used: Boolean = false, returned: Boolean = false) =
+        follow.waits(previous, current, open, revision) && follow.moves(revision, idle, used, returned)
+
+    @Test fun `NC-04 the open day chat gives way at midnight, once`() {
+        assertFalse("23:59", tick(eighth, eighth, eighth))
+        assertTrue("00:00", tick(eighth, ninth, eighth))
+        assertFalse(tick(ninth, ninth, ninth, revision = 2))
     }
 
-    @Test fun `DC-03a it waits while something is under way in the chat`() {
-        val follow = DefaultChatFollow()
-        assertFalse(follow.moves(eighth, ninth, eighth, 1, idle = false))
-        assertFalse(follow.moves(ninth, ninth, eighth, 1, idle = false))
-        assertTrue(follow.moves(ninth, ninth, eighth, 1, idle = true))
+    @Test fun `NC-04 it gives way when I come back after midnight`() {
+        assertTrue(tick(eighth, ninth, eighth, returned = true))
     }
 
-    @Test fun `DC-03a a chat I opened myself stays, also yesterday's own chat`() {
-        val follow = DefaultChatFollow()
-        assertFalse("a named chat", follow.moves(eighth, ninth, null, 1, idle = true))
-        assertFalse("an older day", follow.moves(eighth, ninth, eighth.minusDays(3), 1, idle = true))
-        assertFalse(follow.moves(eighth, ninth, eighth, 4, idle = false))
-        assertFalse("opened again from the list", follow.moves(ninth, ninth, eighth, 5, idle = true))
+    @Test fun `NC-04 a reply, sheet, dictation or draft holds it, and it moves once that is gone`() {
+        assertFalse(tick(eighth, ninth, eighth, idle = false))
+        assertFalse(tick(ninth, ninth, eighth, idle = false))
+        assertFalse("also on coming back", tick(ninth, ninth, eighth, idle = false, returned = true))
+        assertTrue(tick(ninth, ninth, eighth))
+    }
+
+    @Test fun `NC-04 a chat I have used since midnight stays until I come back to the app`() {
+        assertFalse(tick(eighth, ninth, eighth, used = true))
+        assertFalse(tick(ninth, ninth, eighth, used = true))
+        assertTrue(tick(ninth, ninth, eighth, used = true, returned = true))
+    }
+
+    @Test fun `NC-04 a chat I opened myself is never left, also yesterday's own chat`() {
+        assertFalse("a started chat", tick(eighth, ninth, null))
+        assertFalse("an older day", tick(eighth, ninth, eighth.minusDays(3)))
+        assertFalse(tick(eighth, ninth, eighth, revision = 4, idle = false))
+        assertFalse("opened again from the list", tick(ninth, ninth, eighth, revision = 5))
+        assertFalse("also on coming back", tick(ninth, ninth, eighth, revision = 5, returned = true))
+    }
+
+    @Test fun `NC-09 the chat dated after today gives way when the date goes back`() {
+        assertTrue(tick(ninth, eighth, ninth))
     }
 
     @Test fun `QR-01 a clock put back before the chat moved leaves it where it is`() {
-        val follow = DefaultChatFollow()
-        assertFalse(follow.moves(eighth, ninth, eighth, 1, idle = false))
-        assertFalse(follow.moves(ninth, eighth, eighth, 1, idle = true))
-        assertTrue("and moves on the next time", follow.moves(eighth, ninth, eighth, 1, idle = true))
+        assertFalse(tick(eighth, ninth, eighth, idle = false))
+        assertFalse(tick(ninth, eighth, eighth))
+        assertTrue("and moves on the next time", tick(eighth, ninth, eighth))
     }
 }

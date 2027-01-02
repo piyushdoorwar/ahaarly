@@ -67,6 +67,11 @@ class QuickEntryTest {
         assertFalse(read("250 ml water at 9").complete)
     }
 
+    @Test fun `NC-07 just had, just ate and just drank mean now, and other uses of just do not`() {
+        for (text in listOf("I just had 250 ml water", "Just ate 2 roti", "i just drank a glass of water")) assertTrue(text, QuickEntry.saysJustNow(text))
+        for (text in listOf("250 ml water", "I had 2 roti", "just 2 roti", "add just 250 ml water", "adjust had")) assertFalse(text, QuickEntry.saysJustNow(text))
+    }
+
     @Test fun `RP-01 local help, quick proposals and Log again copies cannot be reported as AI replies`() {
         val reply = ChatMessage("reply", "2026-12-10", "assistant", "Example", api_content = "[{}]", created_at = 0)
         assertTrue(reply.isReportableAiReply())

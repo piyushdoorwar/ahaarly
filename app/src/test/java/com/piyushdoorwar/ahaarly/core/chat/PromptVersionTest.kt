@@ -50,6 +50,8 @@ class PromptVersionTest {
         "2026-12-31.2" to "8ec73774a6daf840a6174c978ee79bcd82dc45c008950a79ebbe0031a7ffc81b",
         // MP-90: only the planner's own request changed (MP-80..87); the chat baseline above is unchanged.
         "2027-01-01.1" to "8ec73774a6daf840a6174c978ee79bcd82dc45c008950a79ebbe0031a7ffc81b",
+        // NC-07, NC-10, NC-11: the chat's own food day, with "today" and "just had" counted from the local time.
+        "2027-01-02.1" to "8e83f7466b45a043e5a52cac101bd925b5b57a6455dc43ebe29d0194f7dbadb1",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
@@ -81,6 +83,12 @@ class PromptVersionTest {
         val expected = pins[PROMPT_VERSION]
         assertNotNull("Add a fingerprint for the new PROMPT_VERSION: $actual", expected)
         assertEquals("Bump PROMPT_VERSION and pin the reviewed fingerprint", expected, actual)
+    }
+
+    @Test fun `NC-07 NC-10 NC-11 the instructions tell the chat's food day from the local date`() {
+        val text = RequestPlan.system().first().jsonObject.getValue("text").jsonPrimitive.content
+        for (part in listOf("the chat's food day, which can be earlier than the local date", "questions and corrections that name no day are about the food day",
+            "\"just had\" count from the local timestamp, never from the food day", "also one later than the food day")) assertTrue(part, part in text)
     }
 
     @Test fun `CL-24a the food chat logs a food photo alone at once and asks only for a shared one`() {

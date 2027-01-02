@@ -26,7 +26,7 @@
       },
       "date": {
         "type": "string",
-        "description": "Requested food day as YYYY-MM-DD. Omit if unspecified."
+        "description": "Requested day as YYYY-MM-DD, up to the local date. Omit for the turn's food day."
       },
       "entry_id": {
         "type": "string",

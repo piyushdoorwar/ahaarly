@@ -147,15 +147,14 @@ class SelectFoodCardAcceptanceTest {
         for ((clock, meal) in listOf("00:00" to "dinner", "03:59" to "dinner", "04:00" to "breakfast", "10:59" to "breakfast", "11:00" to "lunch",
             "14:59" to "lunch", "15:00" to "snack", "17:59" to "snack", "18:00" to "dinner", "23:59" to "dinner")) {
             val now = today.atTime(java.time.LocalTime.parse(clock)).atZone(zone)
-            val chatDay = if (now.hour < 4) today.minusDays(1) else today
-            val row = choose(daily = chatDay, at = now)
+            val row = choose(daily = today, at = now)
             assertEquals(clock, meal to today.toString(), row.meal_type to row.date)
             assertEquals(clock, now.toInstant(), Instant.ofEpochMilli(row.eaten_at))
         }
     }
 
-    @Test fun `CF-26 DC-03a the chat of the evening before is an earlier day from 04 00`() = runBlocking {
-        val row = choose(daily = today.minusDays(1), at = today.atTime(4, 0).atZone(zone))
+    @Test fun `CF-26 NC-06 the chat of the evening before is an earlier day from midnight`() = runBlocking {
+        val row = choose(daily = today.minusDays(1), at = today.atTime(0, 5).atZone(zone))
         assertEquals(today.minusDays(1).toString() to "unknown", row.date to row.meal_type)
         assertEquals(12, Instant.ofEpochMilli(row.eaten_at).atOffset(zone).hour)
     }

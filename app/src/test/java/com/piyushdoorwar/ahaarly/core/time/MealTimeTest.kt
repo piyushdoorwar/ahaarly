@@ -18,11 +18,10 @@ class MealTimeTest {
         assertEquals(expected, expected.map { (time, _) -> time to meal(time) })
     }
 
-    @Test fun `CF-26 DC-03a 2 at night is dinner on the new date in the chat that is still open`() {
+    @Test fun `CF-26 NC-06 at 2 at night it is dinner in today's chat and Other in yesterday's`() {
         val now = at("02:00")
-        val foodDay = ChatDay.foodDay(today.minusDays(1), now)
-        assertEquals(today, foodDay)
-        assertEquals(MealType.DINNER, MealTime.suggested(foodDay, now))
+        assertEquals(MealType.DINNER, MealTime.suggested(ChatDay.foodDay(today, now), now))
+        assertEquals(MealType.UNKNOWN, MealTime.suggested(ChatDay.foodDay(today.minusDays(1), now), now))
     }
 
     @Test fun `CF-26 DC-13 an earlier day stays Other`() {
