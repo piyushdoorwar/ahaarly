@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (MN-05 open a day and TS-06 strip opens the log approved 2026-12-25, built in native and preview 2026-12-27 (device acceptance pending); FU-07 and FR-07 edit and send again built 2026-12-29, phone check pending; OC-08..09 added and built 2026-12-21 in the app and preview, device acceptance pending: a drink linked to an earlier food gets its own "Added to hydration" row and no saved turn renders blank; TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
+Status: Approved (FU-03 and FU-08..FU-13 change as a reply, with QE-08, approved 2027-01-02 (operator's request), not built; MN-05 open a day and TS-06 strip opens the log approved 2026-12-25, built in native and preview 2026-12-27 (device acceptance pending); FU-07 and FR-07 edit and send again built 2026-12-29, phone check pending; OC-08..09 added and built 2026-12-21 in the app and preview, device acceptance pending: a drink linked to an earlier food gets its own "Added to hydration" row and no saved turn renders blank; TS-03, FU-06 and the drink-row date rule added 2026-12-18 and built in native and preview (unit tests passed, device acceptance pending); proposal/review row date/time removed in native and preview, targeted tests passed; editors and chat timestamps retain date/time; CI/device acceptance pending; MN-01..03, OC-01..07 and TS-01..02 implemented; TS-05 (no targets in the totals strip, even macro columns at large text, protein green, carbs blue, fat orange) built in native and preview on 2026-12-20 (JVM and preview tests passed; device acceptance pending).
 latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
@@ -526,9 +526,13 @@ labels and what they do are fixed app strings, never written by Claude.
   | Day log card (SK-H) | **Change...** on a row, **Log again** on a row |
   | My Food card (SK-K) | **Log a portion**, **Edit** |
 
-- FU-03 **Change...** never sends. It puts "Change the <item name>: " in the composer and
-  focuses it, keeping any draft after it, so I finish what to change; Claude then edits
-  the entry by SK-L. With several items it reads "Change ". *(test)*
+- FU-03 **Change...** never sends. It attaches the card's logged food entries to the composer as
+  a strip (FU-08), focuses the composer and opens the keyboard. It writes nothing in the text
+  field and leaves any draft text and photos as they are. I type what to change; Claude then
+  edits that entry by SK-L, however old the card is and whatever was logged since (SK-70). On a
+  day log card it attaches that row only. A card with only drinks has no **Change...**.
+  (Revised 2027-01-02; it used to put "Change the <item name>: " and the entry's ID in the
+  text.) *(test)*
 - FU-04 **Log again** makes a new proposal card from the saved values with no Claude
   call, dated now on the open chat's food day, marked **Copied from Tue 8 Dec**. It goes
   through the usual review (CF-11) and its CL-08 result is sent with my next message like
@@ -536,9 +540,7 @@ labels and what they do are fixed app strings, never written by Claude.
   into fresh proposal IDs; never copy sync IDs or edit targets. A copied food with no linked
   fluid, whose saved food now counts in hydration, gets one by DH-38. If an original is no
   longer logged, ask the user to choose again. For an older open food day use the
-  current local clock time on that food day (DC-13). Change
-  prefixes include the selected entry reference as visible draft context so older
-  cards do not accidentally target the latest unrelated entry. *(test)*
+  current local clock time on that food day (DC-13). *(test)*
 - FU-04a Display copied provenance with a 14dp copy icon and muted labelMedium text,
   not an assistant body paragraph. Explicit Discard records user_discarded on the
   copied proposal message in the same transaction as removing proposed food/drink rows.
@@ -556,6 +558,83 @@ labels and what they do are fixed app strings, never written by Claude.
 - FU-05 **Log a portion** puts "1 <portion> <name>" in the composer for me to adjust and
   send; with that text, a key is not needed (QE-01). **Edit** opens the My Food editor
   (spec 13). **Save to My Foods** is the existing suggestion (spec 13, MF-12).
+
+### Change as a reply (FU-03, FU-08..FU-13, approved 2027-01-02, operator's request, not built)
+
+**Change...** works like replying to a message in a chat app: what I am changing sits above the
+words I type, by name. The app knows which entry it is; I never see an ID. This is the food chat
+only: the My Foods and Meal plan chats have no **Change...** and do not change.
+
+- FU-08 **The strip.** One line at the top of the composer panel, above photos and text: the edit
+  (pencil) icon, the title, and a 48dp close button. No ID, amount, kcal or date.
+  - Title: one entry shows its name; several show the first name and the count ("Roti and 2
+    more"). It never wraps; a long title ends with an ellipsis. Drinks on the card are not
+    attached or counted.
+  - While it is there the empty composer's hint is **What should change?**.
+  - Tapping **Change...** on another card replaces the strip and keeps my text and photos. On the
+    same card it changes nothing but focus. There is one strip at a time.
+  - Close removes only the strip. Text and photos stay, and the message is an ordinary one again.
+  - **Log a portion** (FU-05) removes the strip, since it starts a new entry. Dictation, photos,
+    a shared item (DC-19), and answering a choice card leave it alone.
+  - The strip itself is not tappable. It appears and leaves with no motion of its own (LK-110).
+  *(test: title for one, two and four entries and for one food with a drink; replace, same card,
+  close, Log a portion; text and photos kept)*
+- FU-09 **Sending it.** **Send** needs text or a photo; with the strip alone the composer shows the
+  mic, as when empty. On **Send** the strip leaves the composer with the text, and my next message
+  has none.
+  - My sent message shows the same one-line title with the pencil above my words, from the moment
+    it is sent. It is not tappable and keeps the name it was sent with.
+  - **Copy**, **Share** and chat search use only my words. A message with a photo and no words
+    shows the title and the photo.
+  - The stored user turn holds one app-written text block, apart from my words, marked as data:
+    for each attached entry its ID, name, amount, unit, meal, date, time, every stored nutrient
+    and its linked fluid, as logged at the moment of sending. The message's own text is only my
+    words. The app reads the title back from that block and never from text I typed.
+  - The block tells Claude: these are the logged entries the user chose to change; correct them
+    with `replaces_entry_id`. With several, change the ones the words name; a change that fits all
+    ("it was yesterday", "make it lunch") applies to all; otherwise ask which with `ask_choice`.
+  *(test: strip alone does not enable Send; the block's IDs and values; message text has no ID;
+  Copy, Share and search; a typed copy of the block's wording shows no title; the block survives
+  backup and restore)*
+- FU-10 **The entry is gone.** If every attached entry has left the log before I send (removed here
+  or in the Food log, including while Undo is still offered), **Send** is off and a line above
+  the composer says "Mysore pak is no longer in your log. Remove it to send this as a new
+  message." (several: "These items are no longer in your log. Remove them to send this as a new
+  message."). Send reads that line as its state. Text and photos stay. Undo brings the strip back
+  to normal. If only some are gone, they are left out and the title follows. An entry edited or
+  moved to another day stays attached, with its current name and values. *(test: one, all and
+  some gone, undone, edited, moved)*
+- FU-11 **Retry and edit.**
+  - **Retry** of a failed or stopped message sends the same entries, with their values as logged
+    at the retry. If all of them are gone, Retry does not send and shows the FU-10 reason as
+    "Mysore pak is no longer in your log." with **Edit** and **Discard**.
+  - **Edit** (FR-07) and **Edit and send again** (FU-07) bring the strip back with the words for
+    the entries still logged, without a strip if none is, and replace any strip in the composer.
+    **Replace your draft?** is asked only for text or photos, not for a strip alone.
+  *(test)*
+- FU-12 **Messages from before this change.** Messages sent with "Selected entry reference(s):"
+  followed by entry IDs show no ID. The app hides that part, and the "Change the <name>: " or
+  "Change " before my words, for display only, and shows the title as in FU-09: the name, or
+  "Logged items" when the text has none. **Copy**, **Share** and **Edit and send again** use the
+  cleaned words; a search excerpt hides only the reference part. The stored turn is not changed
+  (CL-09). An unsent draft in that form becomes a strip and my words when it is loaded. Only that
+  exact wording followed by valid IDs is matched; words typed after the IDs are kept, and any other
+  text shows as typed. *(test: one ID, several, words after the IDs, no words, a near miss, an old
+  draft)*
+- FU-13 **Access, size and looks.** TalkBack announces "Changing Mysore pak" on attach and reads the
+  strip the same way; the close button is "Remove Mysore pak from this message"; the sent message
+  reads "Change to Mysore pak", then my words. At 200% text the title stays on one line and the
+  close button keeps 48dp. Colours are `ui/theme` tokens in light and dark (DESIGN.md, Attached
+  entry). The app and the UI preview behave the same. *(test: labels; device check: TalkBack, 200%
+  text, both themes, keyboard)*
+- FU-03, FU-08..FU-13 defaults (the operator can overrule any): the titles and wording above,
+  several entries attached together, keeping text when switching cards, a blocked Send for a
+  removed entry, and a sent title that is not tappable.
+- FU-03, FU-08..FU-13 Terms impact: Terms of Service, none. Privacy Policy, "Sent to Anthropic"
+  gains one sentence in the same release: when I tap Change on a card, the logged entries I chose
+  are sent with my message. Food log entries already go to Claude, but the policy names only
+  lookups, and an old card can hold an old entry. No new party, permission or stored data.
+  Architecture impact (ARCH-01): none; same services, stores and request path, no schema change.
 
 ## Reporting AI replies (PL-Q6)
 
@@ -668,6 +747,13 @@ instant, free answer for plain entries (HA-10).
   chawal at a wedding"), corrections, questions, day summaries and the profile summary.
   The camera action says that meal photos need AI and that labels may be read without
   it, instead of failing after the photo is taken.
+- QE-08 **A message with an attached entry is never a quick entry** (approved 2027-01-02, not
+  built). With a strip (FU-08), "2 roti" means "make it 2 roti", so the message goes to Claude:
+  the rules do not read it, and a label photo with it makes no local proposal or label editor
+  (spec 28). The several-products check on photos (RSI-06) still runs. Signed out, it is not sent,
+  the usual sign-in line shows, and text, photos and strip stay. Closing the strip makes the
+  message eligible again. Terms impact: none. *(test: "2 roti" with and without a strip, a label
+  photo, signed out)*
 
 ## Release checks
 

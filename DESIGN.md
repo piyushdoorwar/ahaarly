@@ -128,6 +128,10 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   with a light blur on Android 12+; older platforms use a plain fade. System reduced motion
   removes the transition. The panel sits above the
   keyboard and system navigation bar.
+- **Attached entry** (FU-08, FU-09): one line at the top of the composer panel, above photos:
+  `surfaceRaised`, 12dp radius, a 20dp `accent` edit icon, the title in `labelLarge` `body` on
+  one line with an ellipsis, and a 20dp `muted` close icon in a 48dp target. In my sent message
+  the same line sits above the words on `surface`, without the close button.
 - **Message actions**: long press opens a bottom sheet (Copy, Share) with icon rows; no
   inline action buttons under messages.
 - **Photo viewer**: full screen, dark backdrop, close X top right, pinch and double-tap
