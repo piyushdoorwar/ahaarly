@@ -2,6 +2,31 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-02: the app decides per photo what Claude sees, and looks again by itself (LR-11..LR-17)
+
+- Operator: I photograph the whole pack, OCR misses the name on the cover, the app says it was not
+  found, and I have to type it. If OCR has everything, send text; if not, label the photos and send
+  the ones needed, without asking me.
+- Cause: once one photo showed a table, My Foods withheld every photo of the message, and relied on Claude to ask for them. Claude often
+  returned a draft with an empty name instead.
+- A photo without a table never counts as having given the name: rules cannot tell a name from a
+  slogan. Google's guidance asks for about 16 x 16 pixels per character and good focus
+  ([ML Kit](https://developers.google.com/ml-kit/vision/text-recognition/v2/android)). Open Food Facts
+  asks for the same set of photos (front, ingredients, nutrition) and describes automatic extraction
+  for nutrition and ingredients, not for the name
+  ([tutorial](https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/adding-missing-products)).
+- Found while writing: the identity check stopped a table photo plus a separate barcode photo, so the
+  operator's own five photos would never have been sent. Lifted in a capture session only (LR-17);
+  two codes, two tables and a mismatch with the scan are still stopped. PK-04 already took the one
+  code of a message as its barcode.
+- Added to the operator's rule: with nutrition missing and no table recognised in any photo, pack
+  photos go as photos at once, as a table read too poorly to be recognised looks like other text.
+- Cost: a capture's first request now often carries images, and a second look adds one request at
+  most. Accepted; a typed answer or a retake costs the user more.
+- Rejected: always sending every photo (pays for tables OCR reads well); only telling Claude more
+  firmly to ask for the photo (not certain); an on-screen step to label photos.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2027-01-02: the food name rule for Claude is stated more plainly (CL-23)
 
 - The live check before v0.34.0 got an item named "रोटी (roti)". CL-23 already asks for Latin letters,

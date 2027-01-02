@@ -201,7 +201,7 @@ Re-read each Play Console form when filling it in; the questions change.
   |---|---|---|---|---|---|
   | Name, email address, user IDs | Yes | No | Account management | No (sign-in required) | GA-02 |
   | Health info, fitness info (nutrition, weight, height, steps, active calories) | Yes | No | App functionality: sent to Claude only in a lookup the user's question triggers, and the daily calorie and protein targets in the profile context (automatic ones are worked out on the phone; only their numbers are sent, CG-18, 44 PT-19) | Yes | HX-02, LT-01, HX-05, 41 CG-18 |
-  | Photos | Yes | No | App functionality: meal photos, and label photos Claude asks for | Yes | DC-10, LR-08 |
+  | Photos | Yes | No | App functionality: meal photos, and pack and label photos when the text read on the phone is not enough | Yes | DC-10, LR-08, LR-12, LR-14 |
   | Other in-app messages (chat text) | Yes | No | App functionality: sent to Claude to estimate food | No | 06 |
   | Other user-generated content (product data, AI reply reports) | Yes | No | App functionality, fraud prevention | Yes | SC-07, RP-03 |
   | Purchase history | Yes | No | App functionality: credit balance; Fraud prevention, security, and compliance: refunds and clawback | Yes (only people who buy) | HA-83, 43 BL-73 |

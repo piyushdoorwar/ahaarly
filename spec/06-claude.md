@@ -345,8 +345,8 @@ unchanged.
   - **fast** for everything else: typed meals and drinks, saved-food logging, edits,
     app actions, lookups, answers to a choice card, and corrections to a draft.
   Label photos are read on the phone first and may reach Claude as OCR text on fast
-  ([28 Label reading](28-label-reading.md), LR-06..LR-08); only a requested label photo
-  goes on deep. Follow-up turns after a photo go back to fast; the photo stays in the replayed history
+  ([28 Label reading](28-label-reading.md), LR-06..LR-08), and a label photo goes along
+  when its text leaves a gap (LR-12..LR-15); the tier is the photo rule of MR-12 and MR-13. Follow-up turns after a photo go back to fast; the photo stays in the replayed history
   (CL-03), so fast can still see it.
 - MR-04 Every request inside one user message (lookups LT-02, corrections SK-04) uses the
   model chosen for that message, except an escalation.
@@ -440,10 +440,11 @@ fast. Defaults are marked **Default**.)*
 - MR-12 **How it routes.** A message with photos goes to fast at `medium`, with
   the usage reason still `photo` (MR-08). Deep is used only for escalation (MR-05), which sends
   the same message, photos included, once more. A requested label photo (LR-08) follows the label
-  constant. If only one constant is on, a photo the phone cannot tell apart goes to deep. Nothing
+  constant. So does every photo a My Foods capture session sends, whatever it shows, in the first
+  request or the automatic second look (LR-12, LR-14; added 2027-01-02, not built). If only one constant is on, a photo the phone cannot tell apart goes to deep. Nothing
   changes on the screen except the model named in Usage. The change ships in an app release after
   the live check (CL-05f), and spec 46 is measured with the new routes. *(test: the routing table
-  for each constant; both ship on; a photo message escalates once with its photo)*
+  for each constant; a pack front in a capture session routes as a label; both ship on; a photo message escalates once with its photo)*
 - MR-13 **Everything runs on fast** (operator; built 2026-12-31, live check passed 2026-12-31; replaces the deep model in MR-03,
   MR-05 and MR-12). When a message ends with failed corrections (SK-05), the app runs it once more on
   the **fast** model at effort `high` instead of on deep, with its photos, for typed and photo
