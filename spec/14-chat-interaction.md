@@ -39,13 +39,14 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   Center the equal-width starter stack below the prompt (maximum 372dp), and center its labels (LK-08). *(test)*
 - A conversation can continue across dates, with
   a date divider above the first message of each new food day. A day change while I
-  am in a conversation keeps that conversation and its draft open.
+  am in a conversation keeps that conversation and its draft open; NC-04 ([49](49-midnight-chat.md)) says
+  when an idle day chat gives way to today's.
 - **New chat** opens a blank conversation on demand. I can reopen and continue a
   previous chat, including a previous day's default chat. Starting a new chat preserves
   the existing food logs, saved foods, and reviews associated with earlier conversations.
-- Food entries carry their own date and time ([49](49-midnight-chat.md), approved and not built,
-  changes this so that a past day's chat files undated food on its own date). A new food gets the current local
-  food day unless I specify a date or the current exchange establishes one. The
+- Food entries carry their own date and time. A new food gets the open chat's day
+  ([49](49-midnight-chat.md) NC-06; today in a chat started with New chat) unless I specify a date or the
+  current exchange establishes one. The
   food day is the calendar day (DC-03). Relative dates such as “yesterday”
   use the time I sent the message, so a retry across midnight keeps its meaning.
   Follow-up questions and answers keep the date of the food being discussed.
