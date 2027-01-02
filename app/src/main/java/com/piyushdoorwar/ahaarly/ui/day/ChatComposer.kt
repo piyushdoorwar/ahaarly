@@ -144,6 +144,7 @@ fun ChatComposer(
     var focused by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Int?>(null) }
     val dictation = remember(draftId) { DictationStatus() }
+    HoldsChat(attachmentSheet != null || dictation.listening)
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.allPhotos.size

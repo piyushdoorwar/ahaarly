@@ -7,7 +7,8 @@ import com.piyushdoorwar.ahaarly.core.chat.UnlinkedDrink
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
-import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -23,23 +24,24 @@ import kotlinx.serialization.json.put
 
 internal data class CopiedProposal(val foods: List<FoodEntry>, val drinks: List<DrinkEntry>)
 
-/** FU-04: only nutrition and serving values survive; every copy has a fresh identity. */
+/** FU-04: only nutrition and serving values survive; every copy has a fresh identity. NC-08: dated by DC-13, so now or the meal's usual time. */
 internal fun copyForReview(foods: List<FoodEntry>, drinks: List<DrinkEntry>, message: String,
     day: LocalDate, now: ZonedDateTime, newId: () -> String = RecordIds::new): CopiedProposal {
-    val clock = now.toLocalTime()
-    val consumed = if (day == DayBoundary.dayOf(now.toInstant(), now.zone)) now
-        else ZonedDateTime.ofLocal(day.atTime(clock), now.zone, now.offset)
-    val at = consumed.toInstant().toEpochMilli()
+    fun at(meal: String?) = EntryTime.resolve(day, null, MealType.fromKey(meal), now.toInstant(), now.zone)
+    val eaten = foods.associate { it.id to at(it.meal_type) }
     val created = now.toInstant().toEpochMilli()
     val ids = foods.associate { it.id to newId() }
     return CopiedProposal(
-        foods.map { row -> row.copy(id = ids.getValue(row.id), date = day.toString(), eaten_at = at,
-            eaten_at_offset = consumed.offset.totalSeconds, proposal_message_id = message, status = "proposed",
+        foods.map { row -> row.copy(id = ids.getValue(row.id), date = day.toString(), eaten_at = eaten.getValue(row.id).toInstant().toEpochMilli(),
+            eaten_at_offset = eaten.getValue(row.id).offset.totalSeconds, proposal_message_id = message, status = "proposed",
             hc_record_id = null, hc_version = 1, synced_at = null, sync_error = null,
             created_at = created, updated_at = created, edit_snapshot = null) },
-        drinks.map { row -> row.copy(id = newId(), date = day.toString(), consumedAt = at,
-            offsetSeconds = consumed.offset.totalSeconds, foodEntryId = row.foodEntryId?.let(ids::getValue),
-            proposalMessageId = message, status = DRINK_PROPOSED, syncVersion = 1, mayBeSynced = false, syncError = null) },
+        drinks.map { row ->
+            val consumed = eaten[row.foodEntryId] ?: at(null)
+            row.copy(id = newId(), date = day.toString(), consumedAt = consumed.toInstant().toEpochMilli(),
+                offsetSeconds = consumed.offset.totalSeconds, foodEntryId = row.foodEntryId?.let(ids::getValue),
+                proposalMessageId = message, status = DRINK_PROPOSED, syncVersion = 1, mayBeSynced = false, syncError = null)
+        },
     )
 }
 

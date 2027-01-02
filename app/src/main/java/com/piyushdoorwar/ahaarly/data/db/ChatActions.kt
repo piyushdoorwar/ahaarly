@@ -29,7 +29,7 @@ import kotlinx.serialization.json.Json
 class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
     internal suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate,
         library: List<FoodReference> = emptyList(), evidence: List<SavedFoodEvidence> = emptyList(),
-        targets: AttachedTargets = AttachedTargets()): ChatActionRow {
+        targets: AttachedTargets = AttachedTargets(), latestDay: LocalDate = foodDay): ChatActionRow {
         if (request.type == "add_avoided_food") {
             val name = request.name?.trim()
             val valid = name != null && name.isNotBlank() && name.length <= 40
@@ -55,7 +55,7 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
         val date = request.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: foodDay
         // SK-28: the tool call is the request; a copy action means copy.
         val explicitCopy = request.type.startsWith("copy")
-        val dateInvalid = date > foodDay || (request.date != null && date.toString() != request.date)
+        val dateInvalid = date > latestDay || (request.date != null && date.toString() != request.date)
         var rejection: String? = null
         val details = if (dateInvalid) null else when (request.type) {
             "show_log", "copy_log" -> {
@@ -83,7 +83,7 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
                 val body = message?.ownWords() ?: message?.let { dao.proposalEntries(it.id).joinToString("\n\n", transform = FoodEntry::copyText) }
                 body?.takeIf(String::isNotBlank)?.let { ActionDetails("Copy message", it, explicitCopy = explicitCopy) }
             }
-            "edit_drink" -> resolveDrinkEdit(request, history, foodDay) { rejection = it }
+            "edit_drink" -> resolveDrinkEdit(request, history, foodDay, latestDay) { rejection = it }
             "copy_entry", "delete_entry", "save_food" -> resolveEntry(request, history, date, explicitCopy, targets) { rejection = it }
             // SK-21: a known screen opens without review; food log and drinks keep the requested day.
             "open_screen" -> when (val result = validateScreen(request.screen)) {
@@ -182,7 +182,7 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
     }
 
     /** SK-68: finds the drink as SK-20 finds an entry; the editor over the chat is the review (DH-46). */
-    private suspend fun resolveDrinkEdit(request: RequestedAction, history: List<ChatMessage>, foodDay: LocalDate,
+    private suspend fun resolveDrinkEdit(request: RequestedAction, history: List<ChatMessage>, foodDay: LocalDate, latestDay: LocalDate,
         onRejected: (String) -> Unit): ActionDetails? {
         val fromChat = history.asReversed().filter { it.role == "assistant" }.take(4)
             .map { drinks.proposal(it.id).filter(DrinkEntry::isLoggedDrink) }
@@ -201,7 +201,7 @@ class ChatActions(private val dao: DayDao, private val drinks: DrinkDao) {
         val row = chosen.single()
         val at = row.loggedAt()
         return when (val change = validateDrinkChange(request.volume_ml, request.food_date, request.consumed_at_local,
-            row.foodEntryId != null, foodDay, row.volumeMl, LocalDate.parse(row.date), at)) {
+            row.foodEntryId != null, latestDay, row.volumeMl, LocalDate.parse(row.date), at)) {
             is SkillValidation.Invalid -> { onRejected(change.errors.joinToString("; ") { it.readable() }); null }
             is SkillValidation.Valid -> ActionDetails("Edit drink", targets = listOf(row.target()), drinkChange = change.payload)
         }

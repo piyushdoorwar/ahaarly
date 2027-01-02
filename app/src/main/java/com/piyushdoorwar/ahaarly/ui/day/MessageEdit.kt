@@ -36,6 +36,18 @@ internal fun ChatDraft.withoutTypedReference(): ChatDraft = if (change != null) 
 internal fun ChatDraft.keepingReplaced(): ChatDraft = if (replaces != null && !holdsSomething) copy(replaces = null) else this
 
 /**
+ * NC-15: the drafts after **Go to today**, or null when each chat keeps its own: today's draft is not empty,
+ * there is nothing to take along, or the draft is about an entry or a message of its own chat.
+ */
+internal fun draftsMovedTo(drafts: Map<String, ChatDraft>, from: String, today: String): Map<String, ChatDraft>? {
+    val draft = drafts[from] ?: return null
+    val waiting = drafts[today]
+    if (from == today || !draft.holdsSomething || draft.change != null || draft.replaces != null) return null
+    if (waiting != null && (waiting.holdsSomething || waiting.referenceText.isNotBlank() || waiting.change != null)) return null
+    return drafts - from + (today to draft)
+}
+
+/**
  * FU-07, FR-07: puts one of my messages back in the composer and focuses it. Nothing is sent, and
  * a draft already there is replaced only after I say so. [stage] calls back once the draft is set.
  */

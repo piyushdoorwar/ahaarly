@@ -15,7 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Black-box tests from the spec: DC-03, DC-03a, DH-05a, DH-20, CG-06 and CF-26. */
+/** Black-box tests from the spec: DC-03, NC-01, NC-06, DH-05a, DH-20, CG-06 and CF-26. */
 class CalendarDayAcceptanceTest {
     private val zones = listOf("Asia/Kolkata", "Europe/London", "America/New_York", "Africa/Cairo", "Asia/Kathmandu",
         "Pacific/Kiritimati", "Pacific/Pago_Pago", "Australia/Lord_Howe").map(ZoneId::of)
@@ -31,22 +31,19 @@ class CalendarDayAcceptanceTest {
         }
     }
 
-    @Test fun `DC-03a the current chat changes only at 04 00 local, on any night of the year`() {
+    @Test fun `NC-01 the current chat changes at midnight local, on any night of the year`() {
         for (zone in zones) for (day in year) {
             fun at(time: String) = LocalDateTime.of(day, LocalTime.parse(time)).atZone(zone)
-            assertEquals("$zone $day 03:59", day.minusDays(1), ChatDay.of(at("03:59")))
-            assertEquals("$zone $day 04:00", day, ChatDay.of(at("04:00")))
-            assertEquals("$zone $day 23:59", day, ChatDay.of(at("23:59")))
-            assertEquals("undated food at 03:59", day, ChatDay.foodDay(day.minusDays(1), at("03:59")))
+            for (time in listOf("00:05", "03:59", "04:00", "23:59")) assertEquals("$zone $day $time", day, ChatDay.of(at(time)))
+            assertEquals("NC-06 undated food in yesterday's chat", day.minusDays(1), ChatDay.foodDay(day.minusDays(1), at("00:05")))
         }
     }
 
-    @Test fun `DC-03a the same moment is the current chat of one zone and an earlier chat of another`() {
+    @Test fun `NC-09 the same moment is today in one zone and a day ahead of another`() {
         val moment = Instant.parse("2026-12-08T21:00:00Z") // 02:30 on the 9th in India, 16:00 on the 8th in New York.
-        val eighth = LocalDate.of(2026, 12, 8)
-        assertEquals(eighth, ChatDay.of(moment, ZoneId.of("Asia/Kolkata")))
-        assertEquals(eighth.plusDays(1), ChatDay.foodDay(eighth, moment.atZone(ZoneId.of("Asia/Kolkata"))))
-        assertEquals(eighth, ChatDay.foodDay(eighth, moment.atZone(ZoneId.of("America/New_York"))))
+        val ninth = LocalDate.of(2026, 12, 9)
+        assertEquals(ninth, ChatDay.foodDay(ninth, moment.atZone(ZoneId.of("Asia/Kolkata"))))
+        assertEquals(ninth.minusDays(1), ChatDay.foodDay(ninth, moment.atZone(ZoneId.of("America/New_York"))))
     }
 
     @Test fun `DH-05a a 00 00 to 23 59 record counts in full, today and on past days, in every zone`() = runBlocking {

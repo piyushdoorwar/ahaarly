@@ -80,6 +80,7 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import com.piyushdoorwar.ahaarly.ui.components.ChipLabel
 
@@ -105,6 +106,18 @@ internal fun drinkEditorIssue(
     else -> null
 }
 
+/**
+ * LK-99, NC-19: when a drink was drunk. With no [time] it is now on today's date, and the moment the sheet was
+ * [opened] when the day has turned since; any other day needs a time (DH-10).
+ */
+internal fun drinkMoment(day: LocalDate?, time: LocalTime?, opened: ZonedDateTime, now: ZonedDateTime): ZonedDateTime? = when {
+    day == null -> null
+    time != null -> EntryTime.resolve(day, time, MealType.UNKNOWN, now.toInstant(), now.zone)
+    day == now.toLocalDate() -> now
+    day == opened.toLocalDate() -> opened
+    else -> null
+}
+
 private enum class DrinkType {
     WATER, COFFEE, OTHER;
     val label get() = when (this) {
@@ -119,25 +132,26 @@ internal fun DrinkQuickAdd(
     vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
     iconOnly: Boolean = false,
 ) {
-    var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    // NC-19: the sheet keeps the date it opened with, also over midnight.
+    var adding by rememberSaveable { mutableStateOf<String?>(null) }
     val action by vm.action.collectAsStateWithLifecycle()
-    val open = { vm.clearError(); add = true }
+    val open = { vm.clearError(); adding = date.toString() }
     if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", enabled = !action.busy, onClick = open)
     else PrimaryButton(onClick = open, enabled = !action.busy) {
         Icon(painterResource(AppIcons.add), null, Modifier.size(18.dp))
         Text("Add drink", Modifier.padding(start = AhaarlySpacing.s))
     }
-    if (add) DrinkEditor(vm, date, today, zone, settings, null) { add = false }
+    adding?.let { DrinkEditor(vm, LocalDate.parse(it), today, zone, settings, null) { adding = null } }
 }
 
 /** DH-44, DH-45: the Add drink sheet over a food chat; the drink's turn goes into that chat. */
 @Composable
 internal fun ChatDrinkSheet(
-    vm: DashboardViewModel, chat: String, daily: LocalDate?, chatDay: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
+    vm: DashboardViewModel, chat: String, daily: LocalDate?, today: LocalDate, zone: ZoneId, settings: Settings?,
     close: () -> Unit,
 ) {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.clearError() }
-    DrinkEditor(vm, com.piyushdoorwar.ahaarly.core.time.ChatDay.foodDay(daily, chatDay, today) ?: today, today, zone, settings, null, chat = chat, daily = daily, close = close)
+    DrinkEditor(vm, com.piyushdoorwar.ahaarly.core.time.ChatDay.foodDay(daily, today), today, zone, settings, null, chat = chat, daily = daily, close = close)
 }
 
 /** SK-68: the drink editor over a chat, opened by a correction; Save there is the review (DH-46). */
@@ -234,13 +248,15 @@ private fun DrinkEntry.loggedTime(): String =
 
 @Composable
 private fun DrinkEditor(
-    vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
+    vm: DashboardViewModel, sheetDate: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
     original: DrinkEntry?, chat: String? = null, daily: LocalDate? = null, change: DrinkChange? = null,
     saved: (() -> Unit)? = null, close: () -> Unit,
 ) {
     val action by vm.action.collectAsStateWithLifecycle()
     val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
-    val openedAt = rememberSaveable(original?.id) { LocalTime.now(zone).toString() }
+    // NC-19: the sheet keeps the day and the moment it was opened with.
+    val date = LocalDate.parse(rememberSaveable(original?.id) { sheetDate.toString() })
+    val opened = ZonedDateTime.parse(rememberSaveable(original?.id) { ZonedDateTime.now(zone).toString() })
     var attemptedSave by rememberSaveable(id) { mutableStateOf(false) }
     var type by rememberSaveable(original) { mutableStateOf(when {
         original == null || original.plainWater -> DrinkType.WATER
@@ -252,7 +268,6 @@ private fun DrinkEditor(
     var chosenAmount by rememberSaveable(original) { mutableStateOf((change?.volumeMl ?: original?.volumeMl)?.let(::plainMl)) }
     val amount = chosenAmount ?: glass
     var custom by rememberSaveable(original) { mutableStateOf(original != null && amount != glass) }
-    // DC-03: an untouched day follows the sheet's own, so a drink added across midnight is on the new date.
     var pickedDate by rememberSaveable(original) { mutableStateOf<String?>(null) }
     val drinkDate = pickedDate ?: date.toString()
     var time by rememberSaveable(original) { mutableStateOf(change?.time ?: original?.loggedTime().orEmpty()) }
@@ -277,9 +292,8 @@ private fun DrinkEditor(
     val consumed = when {
         original != null && time == original.loggedTime() && parsedDate?.toString() == original.date ->
             Instant.ofEpochMilli(original.consumedAt).atOffset(ZoneOffset.ofTotalSeconds(original.offsetSeconds))
-        parsedTime != null && parsedDate != null -> EntryTime.resolve(parsedDate, parsedTime, MealType.UNKNOWN, now, zone).toOffsetDateTime()
-        time.isBlank() && parsedDate == today -> now.atZone(zone).toOffsetDateTime()
-        else -> null
+        time.isNotBlank() && parsedTime == null -> null
+        else -> drinkMoment(parsedDate, parsedTime, opened, now.atZone(zone))?.toOffsetDateTime()
     }
     val issue = drinkEditorIssue(choosingBottle, parsedBottle, volume, parsedDate, consumed, now)
     val valid = issue == null
@@ -323,7 +337,11 @@ private fun DrinkEditor(
                     max = today, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
                 if (change?.volumeOnly != true) com.piyushdoorwar.ahaarly.ui.components.PickedTimeField("Time", time, { time = it },
                     enabled = !action.busy, isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)),
-                    emptyText = if (date == today) "Now" else "Not set")
+                    emptyText = when (parsedDate) {
+                        today -> "Now"
+                        opened.toLocalDate() -> opened.format(drinkClock)
+                        else -> "Not set"
+                    })
                 change?.let { Text("Was: ${it.was}", color = LocalAhaarlyColors.current.muted) }
                 if (original?.foodEntryId != null && valid &&
                     (parsedDate?.toString() != original.date || original.consumedAt != requireNotNull(consumed).toInstant().toEpochMilli())
@@ -345,7 +363,7 @@ private fun DrinkEditor(
                 attemptedSave = true
                 val turn = if (original != null) null else DrinkTurnTarget(chat, daily,
                     DrinkTurn.chosenTime(parsedTime, requireNotNull(parsedDate), today, now.atZone(zone).toLocalTime(),
-                        LocalTime.parse(openedAt)))
+                        opened.toLocalTime()))
                 vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, turn, saved ?: close)
             }) { Text(if (attemptedSave && action.savingLocally) "Saving…" else "Save") }
         },

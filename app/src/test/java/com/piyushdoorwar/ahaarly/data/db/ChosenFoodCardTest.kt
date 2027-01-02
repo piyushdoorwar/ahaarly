@@ -379,8 +379,8 @@ class ChosenFoodCardTest {
         assertEquals("lunch", current(lunch).meal_type)
     }
 
-    @Test fun `CF-26 DC-03a 02h is dinner on the new date, and an earlier day is Other at 12h`() = runBlocking {
-        val night = choose(daily = today.minusDays(1), at = today.atTime(2, 0).atZone(zone))
+    @Test fun `CF-26 NC-06 02h is dinner in today's chat, and an earlier day is Other at 12h`() = runBlocking {
+        val night = choose(daily = today, at = today.atTime(2, 0).atZone(zone))
         assertEquals(today.toString() to "dinner", night.date to night.meal_type)
         val earlier = choose(milk, daily = today.minusDays(3))
         assertEquals(today.minusDays(3).toString() to "unknown", earlier.date to earlier.meal_type)

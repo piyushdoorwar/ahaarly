@@ -24,7 +24,7 @@ internal fun drinkWas(volumeMl: Double, date: LocalDate, time: LocalTime, dayCha
 
 /** SK-68: the volume rules are SK-13's; a linked drink takes a volume only. */
 internal fun validateDrinkChange(
-    volumeMl: Double?, foodDate: String?, time: String?, linked: Boolean, foodDay: LocalDate,
+    volumeMl: Double?, foodDate: String?, time: String?, linked: Boolean, latestDay: LocalDate,
     currentMl: Double, currentDate: LocalDate, currentTime: LocalTime,
 ): SkillValidation<DrinkChange> {
     val issues = buildList {
@@ -35,8 +35,8 @@ internal fun validateDrinkChange(
         if (linked && (foodDate != null || time != null))
             add(SkillIssue("linked_drink", "edit_drink", "this drink's day and time follow its food; correct the food entry with replaces_entry_id instead"))
         val day = foodDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        if (foodDate != null && (day == null || day > foodDay))
-            add(SkillIssue("invalid_date", "edit_drink.food_date", "give a date as YYYY-MM-DD no later than $foodDay"))
+        if (foodDate != null && (day == null || day > latestDay))
+            add(SkillIssue("invalid_date", "edit_drink.food_date", "give a date as YYYY-MM-DD no later than $latestDay"))
         if (time != null && runCatching { LocalTime.parse(time) }.isFailure)
             add(SkillIssue("invalid_time", "edit_drink.consumed_at_local", "give the local time as HH:mm"))
     }

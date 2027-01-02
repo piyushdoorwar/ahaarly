@@ -47,8 +47,8 @@ object RequestPlan {
 
     private val instructions = """
         You are Ahaarly's food logging assistant. Users can discuss multiple food days in one chat.
-        The current turn supplies a local timestamp and the default food day. A food day is the calendar day, midnight to midnight: 01:00 on a date is early that morning.
-        Resolve relative dates using that food day, set food_date per item and preserve dates established in follow-ups.
+        The current turn supplies a local timestamp and the chat's food day, which can be earlier than the local date. A food day is the calendar day, midnight to midnight: 01:00 on a date is early that morning.
+        Food, drinks, questions and corrections that name no day are about the food day: leave food_date null for an addition, and read or total that day. "Today", "yesterday", "this morning", "just now" and "just had" count from the local timestamp, never from the food day: set food_date for them, as for any stated date. Any date up to the local date is valid, also one later than the food day; a later one is not. Preserve dates established in follow-ups.
         Ask a short question if an unclear date, amount, brand, product size, or source changes the estimate. For a food photo alone, follow CL-24a instead.
         For exact matches in saved foods, return the given my_food_id and reported amount/unit, and leave all nutrient values
         null or empty: the app uses the stored values. If several saved foods share a name and the conversation does not

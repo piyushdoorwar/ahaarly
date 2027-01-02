@@ -22,6 +22,11 @@ internal sealed interface QuickItem {
 }
 internal data class QuickRead(val items: List<QuickItem>, val complete: Boolean)
 internal object QuickEntry {
+    private val justNow = Regex("\\bjust (?:had|ate|drank)\\b")
+
+    /** NC-07: "just had" is now, so it goes to today whichever chat is open. */
+    fun saysJustNow(text: String): Boolean = justNow.containsMatchIn(QuickEntryVocabulary.normalize(text))
+
     private val v = QuickEntryVocabulary
     private val energy = Regex("^(${v.numberPattern})\\s*(\\p{L}+)$")
     private val nutrient = Regex("^(${v.numberPattern})\\s*(\\p{L}+)\\s+(.+)$")

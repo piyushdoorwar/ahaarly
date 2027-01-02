@@ -39,4 +39,20 @@ class DrinkEditorIssueTest {
         assertEquals("Choose a time that is not in the future.", DrinkEditorIssue.FUTURE.message)
         assertEquals("Enter a bottle capacity greater than 0 and at most 100,000 mL.", DrinkEditorIssue.BOTTLE.message)
     }
+
+    @Test fun `NC-19 a drink with no time opened at 23 59 and saved at 00 01 keeps its date and that time`() {
+        val opened = java.time.ZonedDateTime.parse("2026-03-09T23:59Z")
+        val saved = java.time.ZonedDateTime.parse("2026-03-10T00:01Z")
+        assertEquals(opened, drinkMoment(opened.toLocalDate(), null, opened, saved))
+        assertEquals("a date I pick is now again", saved, drinkMoment(saved.toLocalDate(), null, opened, saved))
+        assertEquals("2026-03-09T21:00Z", drinkMoment(opened.toLocalDate(), java.time.LocalTime.of(21, 0), opened, saved).toString())
+    }
+
+    @Test fun `NC-19 LK-99 before midnight no time is now, and another day still asks for one`() {
+        val opened = java.time.ZonedDateTime.parse("2026-03-10T12:00Z")
+        val saved = opened.plusMinutes(3)
+        assertEquals(saved, drinkMoment(day, null, opened, saved))
+        assertNull("DH-10", drinkMoment(day.minusDays(1), null, opened, saved))
+        assertNull(drinkMoment(null, null, opened, saved))
+    }
 }

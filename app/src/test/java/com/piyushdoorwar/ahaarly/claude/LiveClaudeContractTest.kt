@@ -364,6 +364,35 @@ class LiveClaudeContractTest {
         assertEquals("old-pak", input["entry_id"]?.jsonPrimitive?.content)
     }
 
+    @Test fun `NC-07 NC-08 NC-10 NC-11 NC-20 the chat's day, unless my own words say another`() {
+        val key = live()
+        val route = routes.getValue("fast")
+        val past = "Food day: 2026-12-31 (Thu); local time: 2027-01-01 00:05 Z"
+        val today = "Food day: 2027-01-01 (Fri); local time: 2027-01-01 00:05 Z"
+        fun call(context: String, words: String): kotlinx.serialization.json.JsonObject? {
+            val reply = accepted("NC $words") { service.reply(key, route, listOf(user("$context\n$words"))) }
+            return reply.blocks.map { it.jsonObject }.singleOrNull { it["type"]?.jsonPrimitive?.content == "tool_use" }
+        }
+        fun name(call: kotlinx.serialization.json.JsonObject?) = call?.get("name")?.jsonPrimitive?.content
+        // Null is the food day; both spellings of the same day are right.
+        for ((context, words, day) in listOf(Triple(past, "1 bowl of dal and 2 rotis", "2026-12-31"), Triple(past, "I just had 2 rotis", "2027-01-01"),
+            Triple(past, "add 1 banana to today", "2027-01-01"), Triple(past, "1 bowl of dal at 23:30", "2026-12-31"), Triple(today, "2 rotis yesterday night at 9 pm", "2026-12-31"))) {
+            val call = call(context, words)
+            assertEquals("NC \"$words\"", RequestPlan.PROPOSAL_TOOL, name(call))
+            val dates = ProposalParser.parse(requireNotNull(call).getValue("input").toString()).map { (it.foodDate ?: context.substring(10, 20)).toString() }.toSet()
+            assertEquals("NC \"$words\"", setOf(day), dates)
+        }
+        for ((words, day) in listOf("what is my total?" to "2026-12-31", "what is my total today?" to "2027-01-01")) {
+            val call = requireNotNull(call(past, words)) { "NC-11 \"$words\" reads the log" }
+            val input = call.getValue("input").jsonObject
+            val asked = if (name(call) == "get_food_log") input.getValue("from").jsonPrimitive.content to input.getValue("to").jsonPrimitive.content
+                else (input["date"]?.jsonPrimitive?.content ?: "2026-12-31").let { it to it }
+            assertEquals("NC-11 \"$words\"", day to day, asked)
+        }
+        assertTrue("NC-08 a time still to come is asked about", name(call(today, "1 bowl of dal at 23:30")) != RequestPlan.PROPOSAL_TOOL)
+        assertTrue("NC-20 nothing of yesterday is known", name(call(today, "one more of the same")) != RequestPlan.PROPOSAL_TOOL)
+    }
+
     @Test fun `SK-69 a drink correction edits that drink, a removal deletes it, and a question reads the log`() {
         val key = live()
         val route = routes.getValue("fast")

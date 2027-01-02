@@ -66,6 +66,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun PhotoViewer(files: List<File>, start: Int, origin: Rect? = null, onDelete: ((File) -> Unit)? = null, onDismiss: () -> Unit) {
+    HoldsChat()
     val colors = LocalAhaarlyColors.current
     val pager = rememberPagerState(initialPage = start.coerceIn(0, (files.size - 1).coerceAtLeast(0))) { files.size }
     var zoomed by remember { mutableStateOf(false) }
