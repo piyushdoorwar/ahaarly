@@ -2,7 +2,7 @@
 
 Status: Approved 2027-01-02 (operator), with NC-18..NC-20 and the sentences marked "gap review",
 added and approved the same day. Built 2027-01-02 on Android and in the UI preview, phone check
-pending; the live Claude check (CL-05f) waits for the operator's key. Sentences marked "build gap" were added while building,
+pending; the live Claude check (CL-05f) passed 2027-01-02 for v0.34.0. Sentences marked "build gap" were added while building,
 on 2027-01-02; each is a **Default** the operator can overrule.
 
 At 00:05 on 2027-01-02 the operator found the app still on the previous day's chat, with "Today",

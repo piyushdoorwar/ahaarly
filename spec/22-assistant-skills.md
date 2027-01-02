@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-70..71 the attached entry is the target approved 2027-01-02 (operator's request), SK-70 built 2027-01-02, live check SK-71 pending; SK-67..69 drinks in lookups and corrections approved 2026-12-25, built 2026-12-29; the live check of the new prompt runs before the next tag; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (SK-70..71 the attached entry is the target approved 2027-01-02 (operator's request), SK-70 built 2027-01-02, live check SK-71 passed 2027-01-02 (v0.34.0), phone check pending; SK-67..69 drinks in lookups and corrections approved 2026-12-25, built 2026-12-29; the live check of the new prompt runs before the next tag; SK-65..66 fluid classification and in-proposal drink approved and built 2026-12-21; existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -95,8 +95,8 @@ section, validator, and tests.
   from a rejected call.
 - SK-09 Dates in a call are resolved by the app. Claude passes a food date as
   `YYYY-MM-DD` computed from the turn's date line (CL-02), or `null` for the turn's food
-  day, which is the day of the open chat (NC-06, NC-10; built 2027-01-02, live check before the
-  next tag; it was the current food day). Relative words ("yesterday", "last night") are resolved against the time the
+  day, which is the day of the open chat (NC-06, NC-10; built 2027-01-02, live check passed
+  2027-01-02; it was the current food day). Relative words ("yesterday", "last night") are resolved against the time the
   message was sent and calendar days (DC-03; spec 14). A date after today is rejected; a date
   after the chat's day and up to today is valid. See [49](49-midnight-chat.md).
 
@@ -393,7 +393,7 @@ any other write.
   result is `discarded` with `"reason": "superseded"`, reported as a status update when
   its `pending` result has already been sent (CL-08). With no unsaved card the flag is
   rejected (`replaces_open_proposal: no open proposal`). *(test)*
-- SK-70 **The attached entry is the target (approved and built 2027-01-02, live check pending).** When my message
+- SK-70 **The attached entry is the target (approved and built 2027-01-02, live check passed 2027-01-02).** When my message
   carries attached entries (FU-09):
   - Each counts as chosen in the SK-52 and SK-20 checks, so another entry with the same name never
     makes it ambiguous. This also holds for my next message when Claude's reply only asked a
