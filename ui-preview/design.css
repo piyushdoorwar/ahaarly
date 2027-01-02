@@ -660,4 +660,4 @@ button.onb-row {cursor:pointer;}
 #app .capture-checklist .is-new .icon { animation: capture-found var(--motion-small) var(--ease-enter) both; animation-delay: calc(var(--order, 0) * var(--motion-small)); }
 @keyframes capture-found { from { opacity: .35; scale: .8; } to { opacity: 1; scale: 1; } }
 @keyframes capture-looking { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { #app .capture-checklist li .icon { animation:none; } }
+@media (prefers-reduced-motion: reduce) { #app .capture-checklist .is-looking .icon, #app .capture-checklist .is-new .icon { animation:none; } }
