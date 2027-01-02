@@ -95,7 +95,7 @@ test("FU-09 SK-70 the sent message shows the name and the old entry is the one r
   const { app, change, box } = await open(t);
   await change.first().click();
   assert.equal(await box.getAttribute("placeholder"), "What should change?");
-  assert.equal(await app.getByRole("button", { name: "Send", exact: true }).isDisabled(), true);
+  assert.equal(await app.getByRole("button", { name: "Send", exact: true }).count(), 0, "the strip alone shows the mic");
   await box.fill("make it 2");
   await app.getByRole("button", { name: "Send", exact: true }).click();
   await app.locator(".user-message").getByLabel("Change to Mysore pak").waitFor();
