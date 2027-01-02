@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.core.barcode
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.folded
 import kotlin.math.abs
 import com.piyushdoorwar.ahaarly.core.chat.SkillIssue
@@ -111,20 +112,23 @@ internal object CatalogCapturePolicy {
 
     /**
      * LR-14: the draft after the second look. A value read from the photo replaces the first one; a field
-     * the second reply left empty keeps the first. Nutrients are kept only on a basis both drafts share.
+     * the second reply left empty keeps the first. Nutrients are combined only on a basis both drafts share.
      */
     fun secondLook(first: MyFood, second: MyFood): MyFood {
         val kept = second.copy(name = second.name?.ifBlank { null } ?: first.name,
             brand = second.brand?.ifBlank { null } ?: first.brand, size = second.size?.ifBlank { null } ?: first.size,
             aliases = (second.aliases + first.aliases).distinct(), ingredients = second.ingredients ?: first.ingredients)
         if (first.nutrients.isEmpty()) return kept
-        if (second.nutrients.isEmpty()) return kept.copy(portion = first.portion, unit = first.unit,
+        val firstReading = kept.copy(portion = first.portion, unit = first.unit,
             equivalent_amount = first.equivalent_amount, equivalent_unit = first.equivalent_unit,
             nutrients = first.nutrients, source = first.source, sourceUrl = first.sourceUrl)
-        val portion = second.portion ?: return kept
-        val unit = second.unit ?: return kept
-        val earlier = first.scale(portion, unit)
-            ?: second.equivalent_amount?.let { amount -> second.equivalent_unit?.let { first.scale(amount, it) } } ?: return kept
+        if (second.nutrients.isEmpty()) return firstReading
+        val portion = second.portion
+        val unit = second.unit
+        val earlier = (if (portion != null && unit != null) first.scale(portion, unit) else null)
+            ?: second.equivalent_amount?.let { amount -> second.equivalent_unit?.let { first.scale(amount, it) } }
+            // No shared basis: one whole reading is kept, never a mix; the photo's only when it has all four values.
+            ?: return if (NutrientCatalog.required.all { it.key in second.nutrients }) kept else firstReading
         return kept.copy(nutrients = earlier + second.nutrients)
     }
 
