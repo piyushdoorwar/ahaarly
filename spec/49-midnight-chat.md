@@ -1,6 +1,7 @@
 # 49 The chat at midnight
 
-Status: Approved 2027-01-02 (operator). Not built.
+Status: Approved 2027-01-02 (operator). NC-18..NC-20 and the sentences marked "gap review" were added
+after that approval and await it. Not built.
 
 At 00:05 on 2027-01-02 the operator found the app still on the previous day's chat, with "Today",
 the new date and empty totals above yesterday's messages. That is DC-03a working as written. The
@@ -32,7 +33,8 @@ one opened with New chat; it has no day.
   there is none for 3 Jan. *(test: that example; the menu from another chat; a draft left unsent)*
 - NC-03 **Opening the app** from closed lands on today's chat.
 - NC-04 **Coming back, or left open across midnight**, on the old day chat: the app moves to
-  today's chat, unless a reply is running, a sheet or editor is open, there is an unsent draft, or
+  today's chat, unless a reply is running, a sheet or editor is open, dictation is recording, there is an unsent
+  draft (text, photos or an attached entry, DC-20; gap review), or
   I have sent or added something in this chat since midnight (**Default**: the chat I am using is
   not pulled away, and a review card that arrives after midnight stays in view). A held move
   happens once the reply, sheet or draft is gone, if nothing was sent or added. A chat I opened
@@ -40,7 +42,8 @@ one opened with New chat; it has no day.
   a past chat I was only holding because I had used it gives way to today's. *(test: each case,
   app in front and resumed)*
 - NC-05 Shortcuts, reminder taps, sharing into Ahaarly, adding from the Meal plan and the Food
-  log's Log again always use today's chat, even when a past chat is held open. *(test: each at
+  log's Log again always use today's chat, even when a past chat is held open. A drink logged from
+  the Dashboard goes to the chat of the drink's own date (spec 17, unchanged; gap review). *(test: each at
   00:05)*
 
 ## Which day food goes to
@@ -70,7 +73,8 @@ one opened with New chat; it has no day.
   "Today" in my words means today. A Change or delete on a card still acts on the entry the card
   names, whatever its date. *(test and live scenario)*
 - NC-12 A message keeps its day once sent: a reply that arrives after midnight, and Retry on any
-  later day, use the chat's day and resolve words from the first send time. Edit and send again
+  later day, use the chat's day (in a started chat, the day of the first send; gap review) and
+  resolve words from the first send time. Edit and send again
   counts words from the new send. *(test: sent 23:59, answered 00:01; Retry next day)*
 - NC-13 A review card keeps the dates it was made with; saving it after midnight moves nothing.
   *(test)*
@@ -91,7 +95,22 @@ one opened with New chat; it has no day.
 - NC-17 **An unsaved card left behind.** When yesterday's chat holds a review card I neither saved
   nor discarded, today's empty chat shows one line, "Thu, 31 Dec has food not saved", which opens
   that card. It goes once the card is saved or discarded, or today's chat is used, and does not
-  appear for older days (**Default**). *(test)*
+  appear for older days (**Default**). It covers drink cards too (gap review). *(test)*
+
+## Found in the gap review (2027-01-02, awaiting approval)
+
+- NC-18 **Today's empty chat holds nothing yet.** Its row in the menu shows "Today" and the date,
+  with no Rename or Delete. Nothing is stored for it, so backups, Drive sync and search are
+  unchanged. Deleting today's chat after it was used leaves a new empty one in its place
+  (**Default**). *(test: the row's actions; delete today's chat; a backup holds no empty chat)*
+- NC-19 **A screen already open keeps its date.** Select food, a scan, a label or drink editor
+  opened before midnight and saved after it files on the date it showed, and the card lands in the
+  chat it was opened from, with NC-14's note (**Default**). *(test: open at 23:59, save at 00:01,
+  each editor)*
+- NC-20 **A new day's chat starts without yesterday's conversation.** "One more of the same" at
+  00:05 in today's chat cannot see yesterday's messages; Claude looks in the food log (spec 15) or
+  asks. This is the cost of starting at midnight instead of 04:00, and is accepted
+  (**Default**). *(live scenario)*
 
 ## Unchanged
 
