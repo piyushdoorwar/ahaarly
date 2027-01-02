@@ -108,7 +108,8 @@ async function run(){
       assert.ok(await history.evaluate(e=>e.scrollHeight<=e.clientHeight||(e.scrollTop=100,e.scrollTop>0)));
       // LK-21: keyboard context menu -> rename -> Escape, then rename and restore by stable chat ID.
       await history.evaluate(e=>{e.scrollTop=0;});
-      const chatRow=history.locator(".chat-history-item").first();
+      // NC-18: the first row is today's empty chat, which has nothing to rename.
+      const chatRow=history.locator(".chat-history-item").filter({has:polishPage.locator(".chat-more")}).first();
       const chatId=await chatRow.getAttribute("data-chat-id");
       const opener=history.locator('[data-chat-id="'+chatId+'"] .history-link');
       const rename=async()=>{
