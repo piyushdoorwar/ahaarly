@@ -1,7 +1,7 @@
 # 49 The chat at midnight
 
-Status: Approved 2027-01-02 (operator). NC-18..NC-20 and the sentences marked "gap review" were added
-after that approval and await it. Not built.
+Status: Approved 2027-01-02 (operator), with NC-18..NC-20 and the sentences marked "gap review",
+added and approved the same day. Not built.
 
 At 00:05 on 2027-01-02 the operator found the app still on the previous day's chat, with "Today",
 the new date and empty totals above yesterday's messages. That is DC-03a working as written. The
@@ -97,7 +97,7 @@ one opened with New chat; it has no day.
   that card. It goes once the card is saved or discarded, or today's chat is used, and does not
   appear for older days (**Default**). It covers drink cards too (gap review). *(test)*
 
-## Found in the gap review (2027-01-02, awaiting approval)
+## Found in the gap review (2027-01-02, approved)
 
 - NC-18 **Today's empty chat holds nothing yet.** Its row in the menu shows "Today" and the date,
   with no Rename or Delete. Nothing is stored for it, so backups, Drive sync and search are
