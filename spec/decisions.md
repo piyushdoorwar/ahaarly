@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2027-01-02: the food name rule for Claude is stated more plainly (CL-23)
+
+- The live check before v0.34.0 got an item named "रोटी (roti)". CL-23 already asks for Latin letters,
+  so the requirement is unchanged; only the instruction's wording and `PROMPT_VERSION` change.
+- Measured with the app's own request, 124 calls for each wording: v0.33.0 gave 1 such name, the
+  v0.34.0 instructions 6, and the plainer rule ("Latin letters only", with that form as an example of
+  what not to write) 0.
+- Rejected: running the check again until it passes, and a looser test.
+- Terms impact: none. Architecture impact (ARCH-01): none.
+
 ## 2027-01-02: Change on a card works like a reply (FU-03, FU-08..13, SK-70..71, QE-08, DC-20)
 
 - The operator: tapping Change should attach the item to the message as a chat app's reply does,
