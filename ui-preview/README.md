@@ -129,6 +129,8 @@ LK-31 Settings switches: in **Settings**, turn **Show label insights** off. Ever
 
 LK-27 Add drink: open **Add drink** from Today and clear the amount. **Save** turns off and the line above it says what to fix. Try a bottle capacity of 0, an invalid food day, a time like 25:00 and a later time today: each names its own blocker, and Save turns back on once the value is valid. Android: the same on the drink log, with TalkBack reading the reason on Save.
 
+NC-01..19 chat at midnight: open a past day's chat from the menu. "Adding to" with its date shows above the message box, and food you send there has that date. Type something and press **Go to today**: it comes along. Leave a card unsaved and open the preview the next day: today's empty chat leads back to it. Run `node --test ui-preview/midnight-chat.test.js`.
+
 CF-20..26 Select food: open the chat **+** menu, choose **Select food** and a food. Its card opens with the last logged amount and the meal of the time, with amount chips and its own **Save**. Tap the food and enter `170` `g` for a food with a known weight, or a unit of `ml` for one without a volume: **Apply** turns off and the line above it says why. Switch **Connections** to the review save failure to see **Retry**. Run `node --test ui-preview/saved-serving.test.js ui-preview/chosen-food.test.js`.
 
 LK-27 Rename chat: open a chat's menu, choose **Rename** and clear the title. **Save** turns off with "Enter a title." beside it and comes back once any title is typed; while a suggested title is loading, only its progress shows. Run `node --test ui-preview/rename-chat.test.js`. Android: the same, with TalkBack reading the reason on Save.

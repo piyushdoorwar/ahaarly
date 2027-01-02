@@ -116,6 +116,13 @@ const Ahaarly = (() => {
   // UC-28: said once above a composer, two seconds after the connection went.
   const OFFLINE_LINE = "No connection. Plain entries, saved foods and drinks still work.", OFFLINE_AFTER_MS = 2000;
   const offlineLine = ui => ui.offlineShown && ui.mode === "offline" ? [row("estimate-note offline-line", glyph("info"), t(OFFLINE_LINE, "label", "muted"))] : [];
+  // NC-14: one line above a past chat's composer; the button wraps under it at large text.
+  const pastChatNote = (chat, busy) => { const date = D.chatNoteDay(chat);
+    return date ? [node("structured", { className: "row between past-chat-note", live: true }, [t("Adding to " + dateLabel(date), "bodyMedium"),
+      button("Go to today", busy ? null : ["goToToday"], "text")])] : []; };
+  // NC-17: in today's empty chat, the way back to a card of yesterday that was neither saved nor discarded.
+  const unsavedCardNote = (s, chat, busy) => { const card = chat.date === today && !chat.messages.length && !chat.proposal && D.unsavedYesterday(s.chats);
+    return card ? [button(dateLabel(card.date) + " has food not saved", busy ? null : ["openUnsaved", card.chat, card.index], "secondary", true)] : []; };
   const compose = (ui, editor = false, disabled = false, foodLog = []) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled,
     change: editor ? null : D.changeStrip(ui.change, foodLog),
     identityHint: ui.labelHint && D.photoIdentityIssue(ui.photos,editor?ui.data?.catalogBarcode:null) ? ui.labelHint : "",
@@ -159,7 +166,7 @@ const Ahaarly = (() => {
   function refreshDay(now) {
     if (!D.refreshDay(now)) return false;
     today = D.today; recentDays = lastSeven();
-    Object.assign(api, { today, chatDay: D.chatDay });
+    Object.assign(api, { today });
     return true;
   }
   const byDate = (rows, date) => rows.filter(x => x.date === date);
@@ -1632,7 +1639,7 @@ const Ahaarly = (() => {
       case "privacy": return screen("Privacy", [officialLink("Full privacy policy","https://ahaarly.com/privacy/"),privacy.map(([title, description]) => section(title,t(description))), button("Request account deletion", open("accountDeletion"), "danger")], {...opts,className:"settings-subpage legal-reading"});
       case "day": {
         const busy = ui.busy?.scope === current;
-        const totalsDay = current.date && D.chatFoodDay(current);
+        const totalsDay = current.date; // NC-16
         const dayLog = totalsDay ? byDate(s.foodLog, totalsDay) : [];
         const preBody = [
           totalsDay && totalsStrip(dayLog, totalsDay)
@@ -1647,10 +1654,10 @@ const Ahaarly = (() => {
               ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
           chatStatus(busy, ui.error, (ui.composer || "").trim(), ui.busy?.slow)
         ], {
-          chat: true, preBody, subtitle: current.date === D.chatDay ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
+          chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Menu", open("menu"))),
           actions: [node("creditsRing", { ...creditsRing(visibleCredits(ui)), action: go("credits") })],
-          footer: [...offlineLine(ui), compose(ui, false, busy, s.foodLog)]
+          footer: [...offlineLine(ui), ...pastChatNote(current, busy), ...unsavedCardNote(s, current, busy), compose(ui, false, busy, s.foodLog)]
         });
       }
       case "foodLog": {
@@ -2232,9 +2239,9 @@ const Ahaarly = (() => {
         row("end", button("Not now", ["close"], "text"), button("Continue", open("permission", { key: "nutrition" })))]);
       case "menu": {
         const query = (draft.query || "").trim().toLowerCase();
-        // MN-05: a day opened empty joins the history once something is sent or logged.
-        const used = c => !c.unused || c.messages.length || s.foodLog.concat(s.drinks || []).some(item => item.date === c.date);
-        const chats = s.chats.filter(used).filter(c => !query || c.title.toLowerCase().includes(query) || chatDateMatches(chatDate(c), query));
+        // NC-02, MN-05: today's chat is always there; another day's once something is sent in it, or while a draft waits.
+        const drafts = { ...ui.chatDrafts, ...(ui.page === "day" && { [s.dayChat]: ui }) };
+        const chats = D.menuChats(s.chats, drafts).filter(({ chat: c, empty }) => !query || !empty && (c.title.toLowerCase().includes(query) || chatDateMatches(chatDate(c), query)));
         const matches = query ? s.chats.flatMap(c => c.messages.flatMap((m, index) => {
           const text = D.withoutReference(m.text), offset = text.toLowerCase().indexOf(query);
           if (offset < 0) return [];
@@ -2251,10 +2258,12 @@ const Ahaarly = (() => {
           row("between nowrap drawer-chats-row", t("Chats", "label drawer-chats-label", "muted"),
             icon("calendar", "Open a day", open("openDay", {}, true))),
           node("filter", { key: "query" }, [
-            chats.map(c => {
+            chats.map(({ chat: c, empty }) => {
               const date = chatDate(c);
-              return node("history", { id: c.id, label: c.title, dayOfMonth: c.date && Number(c.date.slice(-2)), selected: s.dayChat === c.id,
-                detail: (date === today ? "Today · " : "") + historyDate(date), action: ["selectChat", c.id] });
+              return node("history", { id: c.id, dayOfMonth: c.date && Number(c.date.slice(-2)), selected: s.dayChat === c.id, action: ["selectChat", c.id],
+                ...(!empty ? { label: c.title, detail: (date === today ? "Today · " : "") + historyDate(date) }
+                  // NC-18: nothing is stored for it yet, so there is nothing to rename or delete.
+                  : date === today ? { label: "Today", detail: historyDate(date), fixed: true } : { label: historyDate(date), detail: "Not sent yet", fixed: true }) });
             }),
             matches, !chats.length && !matches.length && t("No matching chats.")
           ])
@@ -2565,7 +2574,7 @@ const Ahaarly = (() => {
         }
         const glass=D.glassSize(s.settings),glassLabel=glass+" mL";
         const newDate = draft.date ?? data.date ?? s.date;
-        const f = { name: "Water", amount: glass, date: data.date || s.date, time: D.newDrinkTime(newDate, D.today, data.now), ...source, ...draft };
+        const f = { name: "Water", amount: glass, date: data.date || s.date, time: D.newDrinkTime(newDate, data.opened || D.today, data.now), ...source, ...draft };
         const type = draft.type || (["Water", "Coffee or tea"].includes(f.name) ? f.name : "Other nonalcoholic drink");
         const amount = draft.amountMode || (Number(f.amount) === glass ? glassLabel : "Custom amount");
         return modal(source ? "Edit drink" : "Add drink", [
